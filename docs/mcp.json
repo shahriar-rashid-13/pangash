@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pangash": {
+      "command": "node",
+      "args": ["packages/mcp/dist/index.js"],
+      "env": {
+        "PANGASH_API_BASE": "http://127.0.0.1:3847"
+      }
+    }
+  }
+}

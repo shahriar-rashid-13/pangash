@@ -4,7 +4,7 @@ Sandboxed browser debug agent with team replay + Cursor MCP.
 
 Reproduce bugs inside **Dockerized Chromium**, capture DevTools telemetry, share sessions with teammates, and let Cursor agents inspect the same evidence over MCP—without host filesystem access.
 
-> **Phase 2 (this branch):** replay tabs, share links (expire/revoke), plus Phase 1 capture plane.
+> **Phase 3–5 (this branch):** MCP tools, isolation/submission docs, cold-start README. Capture + replay + share included.
 >
 > **Crikket policy:** UX inspiration only. Pangash code is original; do not fork or copy AGPL Crikket sources into this repo.
 
@@ -92,11 +92,22 @@ Copy `.env.example` → `.env`. Important keys:
 3. Open `/share/<token>` (incognito OK) — same console/network/screenshots, read-only
 4. **Revoke** invalidates the token immediately
 
-## What ships later
+### Cursor MCP (Phase 3)
 
-- Phase 3: `@pangash/mcp` read-only session tools for Cursor
-- Phase 4: hardening / isolation docs
-- Phase 5: deploy + demo video
+```bash
+npm run mcp:build
+# keep `npm run dev` running, then add docs/mcp.json to Cursor MCP settings
+```
+
+Tools: `list_sessions`, `get_console_logs`, `get_network_log`, `get_dom_snapshot`, `get_screenshots`, `get_session_summary`.
+
+Ask Cursor: “Why did this session fail?” — agent should cite `get_session_summary` evidence (no host FS tools).
+
+## Docs
+
+- [`docs/ISOLATION.md`](docs/ISOLATION.md) — sandbox / MCP / share trust boundaries
+- [`docs/SUBMISSION.md`](docs/SUBMISSION.md) — Domain 8 checklist + demo script
+- [`docs/mcp.json`](docs/mcp.json) — Cursor MCP config sample
 
 ## License / contribution note
 

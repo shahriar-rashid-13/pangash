@@ -12,6 +12,8 @@
     "build": "npm run build -w @pangash/web",
     "lint": "npm run lint -w @pangash/web",
     "mcp:build": "npm run build -w @pangash/mcp",
+    "mcp:start": "npm run start -w @pangash/mcp",
+    "mcp:dev": "npm run dev -w @pangash/mcp",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:smoke": "bash scripts/smoke-cdp.sh"

@@ -4,10 +4,10 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16">
       <p className="text-sm font-medium uppercase tracking-[0.2em] text-zinc-500">
-        Pangash · Phase 1
+        Pangash · Domain 8
       </p>
       <h1 className="text-4xl font-semibold tracking-tight text-zinc-950">
-        Sandboxed browser debug capture
+        Sandboxed browser debug agent
       </h1>
       <p className="text-lg leading-8 text-zinc-600">
         Reproduce bugs inside Dockerized Chromium, capture console / network / DOM /
