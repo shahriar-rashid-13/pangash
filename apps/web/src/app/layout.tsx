@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,13 +20,51 @@ export const metadata: Metadata = {
     "Sandboxed browser debug agent with team replay and Cursor MCP",
 };
 
+const themeInitScript = `(() => {
+  try {
+    const saved = localStorage.getItem('pangash-theme');
+    const dark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  } catch {}
+})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-zinc-50 text-zinc-900">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="flex min-h-full flex-col bg-zinc-50 text-zinc-900 transition-colors dark:bg-zinc-950 dark:text-zinc-100">
+        <header className="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
+          <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4 px-6 py-3">
+            <nav className="flex items-center gap-5 text-sm">
+              <Link
+                href="/"
+                className="font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+              >
+                Pangash
+              </Link>
+              <Link
+                href="/sessions/new"
+                className="text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                Capture
+              </Link>
+              <Link
+                href="/sessions"
+                className="text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              >
+                Sessions
+              </Link>
+            </nav>
+            <ThemeToggle />
+          </div>
+        </header>
         {children}
       </body>
     </html>

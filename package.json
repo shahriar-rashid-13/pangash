@@ -16,7 +16,8 @@
     "mcp:dev": "npm run dev -w @pangash/mcp",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
-    "docker:smoke": "bash scripts/smoke-cdp.sh"
+    "docker:smoke": "node scripts/smoke-cdp.mjs",
+    "docker:smoke:bash": "bash scripts/smoke-cdp.sh"
   },
   "engines": {
     "node": ">=20"
