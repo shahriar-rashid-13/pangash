@@ -1,0 +1,24 @@
+# Pangash Phase 0 — Chromium sandbox with CDP
+# Usage:
+#   docker compose up -d --build
+#   npm run docker:smoke
+
+name: pangash
+
+services:
+  chromium:
+    build:
+      context: ./docker/chromium
+      dockerfile: Dockerfile
+    container_name: ${CHROMIUM_SERVICE_NAME:-pangash-chromium}
+    ports:
+      - "${CDP_PORT:-9222}:9222"
+    environment:
+      CDP_PORT: "9222"
+      INTERNAL_CDP_PORT: "9223"
+      USER_DATA_DIR: /tmp/pangash-chromium-profile
+    shm_size: "256mb"
+    mem_limit: ${PANGASH_SESSION_MAX_MEMORY:-1024m}
+    cpus: ${PANGASH_SESSION_MAX_CPU:-1.0}
+    restart: unless-stopped
+    # Phase 0 uses an ephemeral in-container profile. Phase 1 can remount session storage.

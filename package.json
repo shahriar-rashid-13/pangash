@@ -1,0 +1,22 @@
+{
+  "name": "pangash",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pangash — sandboxed browser debug agent with team replay + Cursor MCP",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @pangash/web",
+    "build": "npm run build -w @pangash/web",
+    "lint": "npm run lint -w @pangash/web",
+    "mcp:build": "npm run build -w @pangash/mcp",
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:smoke": "bash scripts/smoke-cdp.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
