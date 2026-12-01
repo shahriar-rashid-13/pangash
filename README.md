@@ -4,7 +4,7 @@ Sandboxed browser debug agent with team replay + Cursor MCP.
 
 Reproduce bugs inside **Dockerized Chromium**, capture DevTools telemetry, share sessions with teammates, and let Cursor agents inspect the same evidence over MCP—without host filesystem access.
 
-> **Phase 1 (this branch):** session API, per-session Docker Chromium lifecycle, CDP collectors (console / network / DOM / screenshots), capture UI.
+> **Phase 2 (this branch):** replay tabs, share links (expire/revoke), plus Phase 1 capture plane.
 >
 > **Crikket policy:** UX inspiration only. Pangash code is original; do not fork or copy AGPL Crikket sources into this repo.
 
@@ -85,9 +85,15 @@ Copy `.env.example` → `.env`. Important keys:
 | `POST` | `/api/sessions/:id/stop` | Stop collectors + container |
 | `GET` | `/api/sessions/:id/artifacts` | Console / network / DOM / screenshots |
 
+### Share a session (Phase 2)
+
+1. Open a stopped session detail page
+2. Click **Create 7-day link**
+3. Open `/share/<token>` (incognito OK) — same console/network/screenshots, read-only
+4. **Revoke** invalidates the token immediately
+
 ## What ships later
 
-- Phase 2: replay UI tabs, share links
 - Phase 3: `@pangash/mcp` read-only session tools for Cursor
 - Phase 4: hardening / isolation docs
 - Phase 5: deploy + demo video

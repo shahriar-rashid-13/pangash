@@ -33,6 +33,14 @@ function openDb(): Database.Database {
       stopped_at TEXT,
       expires_at TEXT
     );
+    CREATE TABLE IF NOT EXISTS share_links (
+      token TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT,
+      revoked_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_share_session ON share_links(session_id);
   `);
 
   g.pangashDb = db;

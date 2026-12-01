@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReplayTabs } from "@/components/ReplayTabs";
+import { ShareControls } from "@/components/ShareControls";
 import {
   readConsole,
+  readDomIndex,
   readNetwork,
   readScreenshots,
 } from "@/lib/artifacts/store";
 import { getSessionPublic } from "@/lib/sessions/service";
-
 
 export default async function SessionDetailPage({
   params,
@@ -19,6 +21,7 @@ export default async function SessionDetailPage({
 
   const consoleEntries = readConsole(id);
   const networkEntries = readNetwork(id);
+  const domEntries = readDomIndex(id);
   const screenshots = readScreenshots(id);
 
   return (
@@ -26,7 +29,7 @@ export default async function SessionDetailPage({
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-zinc-500">
-            Session
+            Session replay
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{session.title}</h1>
           <p className="mt-1 font-mono text-xs text-zinc-500">{session.id}</p>
@@ -46,8 +49,6 @@ export default async function SessionDetailPage({
         <dd className="uppercase tracking-wide">{session.status}</dd>
         <dt className="text-zinc-500">Target</dt>
         <dd className="break-all font-mono text-xs">{session.targetUrl}</dd>
-        <dt className="text-zinc-500">CDP</dt>
-        <dd className="font-mono">{session.cdpPort ?? "—"}</dd>
         <dt className="text-zinc-500">Artifacts</dt>
         <dd>
           console {session.artifacts.console} · network {session.artifacts.network} ·
@@ -69,54 +70,20 @@ export default async function SessionDetailPage({
         </p>
       ) : null}
 
-      <section>
-        <h2 className="text-lg font-medium">Console</h2>
-        <ul className="mt-3 max-h-64 space-y-1 overflow-auto font-mono text-xs">
-          {consoleEntries.length === 0 ? (
-            <li className="text-zinc-400">No console events</li>
-          ) : (
-            consoleEntries.map((e) => (
-              <li key={e.id}>
-                [{e.level}] {e.text}
-              </li>
-            ))
-          )}
-        </ul>
+      <section className="space-y-3">
+        <h2 className="text-lg font-medium">Replay</h2>
+        <ReplayTabs
+          consoleEntries={consoleEntries}
+          networkEntries={networkEntries}
+          domEntries={domEntries}
+          screenshots={screenshots.map((shot) => ({
+            ...shot,
+            src: `/api/sessions/${id}/screenshots/${shot.id}`,
+          }))}
+        />
       </section>
 
-      <section>
-        <h2 className="text-lg font-medium">Network</h2>
-        <ul className="mt-3 max-h-64 space-y-1 overflow-auto font-mono text-xs">
-          {networkEntries.length === 0 ? (
-            <li className="text-zinc-400">No network events</li>
-          ) : (
-            networkEntries.map((e) => (
-              <li key={e.id}>
-                {e.phase} {e.method} {e.url} {e.status ?? e.errorText ?? ""}
-              </li>
-            ))
-          )}
-        </ul>
-      </section>
-
-      <section>
-        <h2 className="text-lg font-medium">Screenshots</h2>
-        <div className="mt-3 flex flex-wrap gap-3">
-          {screenshots.length === 0 ? (
-            <p className="text-sm text-zinc-400">No screenshots</p>
-          ) : (
-            screenshots.map((shot) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                key={shot.id}
-                src={`/api/sessions/${id}/screenshots/${shot.id}`}
-                alt={shot.label}
-                className="max-h-48 rounded border border-zinc-200"
-              />
-            ))
-          )}
-        </div>
-      </section>
+      <ShareControls sessionId={id} />
     </main>
   );
 }
