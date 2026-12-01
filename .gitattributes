@@ -1,0 +1,4 @@
+# Keep shell scripts LF so Git Bash / Docker entrypoints work on Windows checkouts
+*.sh text eol=lf
+docker/chromium/entrypoint.sh text eol=lf
+.env.example text eol=lf

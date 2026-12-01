@@ -7,6 +7,7 @@ name: pangash
 
 services:
   chromium:
+    image: pangash-chromium:local
     build:
       context: ./docker/chromium
       dockerfile: Dockerfile
