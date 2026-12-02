@@ -96,7 +96,10 @@ export function startEgressProxy(options: {
     }
     const port = target.port ? Number(target.port) : target.protocol === "https:" ? 443 : 80;
     const decision = await judge(target.hostname, port);
-    if (!decision.allow || !decision.connectIp) return deny(client, decision.reason);
+    if (!decision.allow || !decision.connectIp) {
+      deny(client, decision.reason);
+      return false;
+    }
     const path = `${target.pathname}${target.search}` || "/";
     const headers = lines.slice(1).filter((line) => !/^(?:proxy-)?connection:/i.test(line) && !/^keep-alive:/i.test(line));
     const rebuilt = [`${request[1]} ${path} HTTP/1.1`, ...headers, "Connection: close"].join("\r\n");
@@ -187,13 +190,14 @@ function contentLength(head: string): number {
 }
 
 function arm(remote: net.Socket, client: net.Socket) {
-  remote.setTimeout(15_000);
+  remote.setTimeout(1_000);
   const fail = () => {
     remote.destroy();
     if (!client.destroyed) client.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
   };
   remote.on("timeout", fail);
   remote.on("error", fail);
+  remote.on("connect", () => remote.setTimeout(15_000));
 }
 
 function deny(socket: net.Socket, reason: string) {
