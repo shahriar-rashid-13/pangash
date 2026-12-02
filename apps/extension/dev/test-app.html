@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pangash extension test</title>
+  </head>
+  <body>
+    <button id="go" type="button">Log and fetch</button>
+    <input id="password" type="password" autocomplete="current-password" />
+    <script>
+      document.getElementById("go").addEventListener("click", async () => {
+        console.log("pangash-click " + Date.now());
+        try {
+          const response = await fetch("/missing");
+          console.log("fetch status " + response.status);
+        } catch (error) {
+          console.log("fetch failed");
+        }
+        setTimeout(() => {
+          throw new Error("pangash-boom");
+        }, 50);
+      });
+    </script>
+  </body>
+</html>

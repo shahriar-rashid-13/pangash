@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
+    "types": ["chrome"],
+    "noEmit": true
+  },
+  "include": ["entrypoints", "lib", "wxt.config.ts", ".wxt/types"]
+}
