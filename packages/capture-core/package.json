@@ -1,0 +1,27 @@
+{
+  "name": "@pangash/capture-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Pangash capture library for the sandbox worker and the Chrome extension",
+  "exports": {
+    ".": "./src/index.ts",
+    "./page": "./src/page/action-recorder.ts",
+    "./action-recorder.iife.js": "./dist/action-recorder.iife.js"
+  },
+  "scripts": {
+    "build": "node scripts/build-page.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && vitest run",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@pangash/schema": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.4"
+  }
+}
