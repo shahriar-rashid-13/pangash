@@ -14,7 +14,7 @@ setTimeout(() => { throw new Error("pangash-boom"); }, 400);
 
 const hold = `<!doctype html><script>
 const chunks = [];
-const target = 1500 * 1024 * 1024;
+const target = 1400 * 1024 * 1024;
 let used = 0;
 const timer = setInterval(() => {
   if (used >= target) {
@@ -22,9 +22,11 @@ const timer = setInterval(() => {
     console.log("pangash-hold");
     return;
   }
-  chunks.push(new Uint8Array(16 * 1024 * 1024));
-  used += 16 * 1024 * 1024;
-}, 200);
+  const block = new Uint8Array(8 * 1024 * 1024);
+  block.fill(1);
+  chunks.push(block);
+  used += block.byteLength;
+}, 300);
 </script>`;
 
 const server = createServer((req, res) => {
@@ -49,6 +51,19 @@ const secret = process.env.WORKER_SECRET;
 const ingest = process.env.INGEST_KEY;
 const worker = "http://127.0.0.1:8787";
 const web = process.env.WEB_URL ?? "http://localhost:3847";
+
+if (process.env.SMOKE_ONLY === "memory") {
+  const held = await post("/v1/sessions", {
+    targetUrl: "http://host.docker.internal:4010/hold",
+    title: "Memory cap",
+    maxDurationSec: 90,
+  });
+  const memory = await waitReady(held.sessionId, 90_000);
+  const memoryEvents = await fetch(`${web}/api/v1/recordings/${held.recordingId}/events?types=error&limit=20`).then((response) => response.json());
+  console.log("memory", memory.state, JSON.stringify(memoryEvents.events?.map((event) => event.source)));
+  server.close();
+  process.exit(memory.state === "ready" ? 0 : 1);
+}
 
 const created = await post("/v1/sessions", {
   targetUrl: "http://host.docker.internal:4010/",

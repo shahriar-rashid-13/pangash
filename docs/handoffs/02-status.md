@@ -11,13 +11,17 @@ Recording `HYbXgHdlq0Fxp7CBcWpNn0-2`. Target `http://host.docker.internal:4010/`
 - Event types: action, console, marker, navigation, network, resource.
 - Video is a real MP4 (`ftyp`), 8017 bytes, duration 8559 ms, `startOffsetMs` 0, fps 15. One screenshot. Document response body present. Device Chromium 1280×720.
 
+## JSON body
+
+A later clock session, recording `oR7VfiCFyDSePPYzxabrvvWQ`, stored `{"ok":true,"note":"clock"}` for `GET /api.json` with timing `durationMs` 134. The console click skew was again -1 ms. The thrown page error was `exception` / `pangash-boom`. The egress proxy now closes the origin connection after one absolute-form request, so a later request on the same proxy connection is not forwarded with the raw URL.
+
 ## Limits
 
 A session with `maxDurationSec` 3 reached `ready` and emitted `error` source `sandbox-limit`.
 
 A 301 s live session was not run. `timeCapReached(300000, 300)` and `timeCapReached(301000, 300)` are true in `apps/worker/src/limits.test.ts`. `299999` is false.
 
-A live memory bomb was not run. The smoke server exposes `/bomb`. `memoryPressure` trips after 90% for 5000 ms in the unit test.
+A live memory hold that did not write the allocated pages stayed near 507 MB and then hit the 90 s time cap (`sandbox-limit`, "Time cap reached"). `memoryPressure` still trips after 90% for 5000 ms in the unit test. A follow-up hold that fills each page was not run because another sandbox session was already active.
 
 ## Public page
 
