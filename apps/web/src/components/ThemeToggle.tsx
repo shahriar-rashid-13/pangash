@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
 const STORAGE_KEY = "pangash-theme";
+const THEME_EVENT = "pangash-theme";
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
@@ -12,26 +13,25 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = theme;
 }
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme | null>(null);
+function currentTheme(): Theme {
+  const saved = window.localStorage.getItem(STORAGE_KEY);
+  if (saved === "dark" || saved === "light") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    const initial: Theme =
-      saved === "dark" || saved === "light"
-        ? saved
-        : window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light";
-    applyTheme(initial);
-    setTheme(initial);
-  }, []);
+function subscribe(callback: () => void) {
+  window.addEventListener(THEME_EVENT, callback);
+  return () => window.removeEventListener(THEME_EVENT, callback);
+}
+
+export function ThemeToggle() {
+  const theme = useSyncExternalStore(subscribe, currentTheme, () => "light" as Theme);
 
   function toggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";
     window.localStorage.setItem(STORAGE_KEY, next);
     applyTheme(next);
-    setTheme(next);
+    window.dispatchEvent(new Event(THEME_EVENT));
   }
 
   return (

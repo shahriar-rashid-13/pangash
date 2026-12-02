@@ -1,0 +1,625 @@
+[
+  {
+    "seq": 0,
+    "t": 0,
+    "type": "navigation",
+    "url": "https://demo-shop.example.com/cart",
+    "title": "Cart · Demo Shop",
+    "navigationType": "load",
+    "isMainFrame": true,
+    "initiator": "user",
+    "status": 200
+  },
+  {
+    "seq": 1,
+    "t": 40,
+    "type": "network",
+    "phase": "complete",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r1",
+    "method": "GET",
+    "url": "https://demo-shop.example.com/cart",
+    "host": "demo-shop.example.com",
+    "resourceType": "document",
+    "status": 200,
+    "mimeType": "text/html",
+    "request": {
+      "headers": {}
+    },
+    "response": {
+      "headers": {
+        "content-type": "text/html"
+      }
+    },
+    "timing": {
+      "durationMs": 180,
+      "dnsMs": 12,
+      "connectMs": 20,
+      "tlsMs": 25,
+      "waitMs": 90,
+      "receiveMs": 30
+    }
+  },
+  {
+    "seq": 2,
+    "t": 300,
+    "type": "network",
+    "phase": "complete",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r2",
+    "method": "GET",
+    "url": "https://demo-shop.example.com/img/promo-banner.png",
+    "host": "demo-shop.example.com",
+    "resourceType": "image",
+    "status": 404,
+    "mimeType": "text/html",
+    "request": {
+      "headers": {}
+    },
+    "response": {
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": {
+        "sizeBytes": 0,
+        "encoding": "utf8",
+        "truncated": false,
+        "omittedReason": "binary"
+      }
+    },
+    "timing": {
+      "durationMs": 60,
+      "waitMs": 50
+    }
+  },
+  {
+    "seq": 3,
+    "t": 310,
+    "type": "console",
+    "level": "warn",
+    "text": "Failed to load resource: the server responded with a status of 404 ()",
+    "origin": "browser",
+    "url": "https://demo-shop.example.com/img/promo-banner.png"
+  },
+  {
+    "seq": 19,
+    "t": 500,
+    "type": "resource",
+    "cpuPercent": 12,
+    "memoryMb": 410,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 4,
+    "t": 900,
+    "type": "network",
+    "phase": "complete",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r3",
+    "method": "POST",
+    "url": "https://demo-shop.example.com/graphql",
+    "host": "demo-shop.example.com",
+    "resourceType": "fetch",
+    "status": 200,
+    "mimeType": "application/json",
+    "request": {
+      "headers": {
+        "content-type": "application/json",
+        "authorization": "[redacted]"
+      },
+      "body": {
+        "mimeType": "application/json",
+        "sizeBytes": 96,
+        "encoding": "utf8",
+        "truncated": false,
+        "text": "{\"operationName\":\"CartTotals\",\"query\":\"query CartTotals { cart { total } }\"}"
+      }
+    },
+    "response": {
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "mimeType": "application/json",
+        "sizeBytes": 118,
+        "encoding": "utf8",
+        "truncated": false,
+        "text": "{\"data\":{\"cart\":null},\"errors\":[{\"message\":\"Cart expired\"}]}"
+      }
+    },
+    "timing": {
+      "durationMs": 240,
+      "waitMs": 200,
+      "receiveMs": 10
+    },
+    "graphql": {
+      "operationName": "CartTotals",
+      "operationType": "query",
+      "hasErrors": true,
+      "errorMessages": [
+        "Cart expired"
+      ]
+    },
+    "redactions": [
+      "authorization"
+    ]
+  },
+  {
+    "seq": 39,
+    "t": 2000,
+    "type": "network",
+    "phase": "pending",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r6",
+    "method": "GET",
+    "url": "wss://demo-shop.example.com/live",
+    "host": "demo-shop.example.com",
+    "resourceType": "websocket",
+    "request": {
+      "headers": {}
+    },
+    "timing": {}
+  },
+  {
+    "seq": 20,
+    "t": 2500,
+    "type": "resource",
+    "cpuPercent": 18,
+    "memoryMb": 416,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 21,
+    "t": 4500,
+    "type": "resource",
+    "cpuPercent": 24,
+    "memoryMb": 422,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 22,
+    "t": 6500,
+    "type": "resource",
+    "cpuPercent": 30,
+    "memoryMb": 428,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 23,
+    "t": 8500,
+    "type": "resource",
+    "cpuPercent": 36,
+    "memoryMb": 434,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 5,
+    "t": 9000,
+    "type": "action",
+    "kind": "click",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/cart",
+    "target": {
+      "selector": "a[data-testid=checkout-link]",
+      "tag": "a",
+      "text": "Checkout",
+      "href": "/checkout",
+      "rect": {
+        "x": 1040,
+        "y": 120,
+        "width": 96,
+        "height": 36
+      }
+    },
+    "pointer": {
+      "x": 1088,
+      "y": 138,
+      "pageX": 1088,
+      "pageY": 138,
+      "button": 0
+    }
+  },
+  {
+    "seq": 6,
+    "t": 9100,
+    "type": "navigation",
+    "url": "https://demo-shop.example.com/checkout",
+    "title": "Checkout · Demo Shop",
+    "navigationType": "spa",
+    "isMainFrame": true,
+    "initiator": "user"
+  },
+  {
+    "seq": 24,
+    "t": 10500,
+    "type": "resource",
+    "cpuPercent": 12,
+    "memoryMb": 440,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 25,
+    "t": 12500,
+    "type": "resource",
+    "cpuPercent": 18,
+    "memoryMb": 446,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 7,
+    "t": 14000,
+    "type": "action",
+    "kind": "input",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/checkout",
+    "target": {
+      "selector": "#email",
+      "tag": "input",
+      "id": "email",
+      "label": "Email",
+      "inputType": "email"
+    },
+    "value": {
+      "masked": true,
+      "length": 17,
+      "inputType": "email"
+    }
+  },
+  {
+    "seq": 26,
+    "t": 14500,
+    "type": "resource",
+    "cpuPercent": 24,
+    "memoryMb": 452,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 27,
+    "t": 16500,
+    "type": "resource",
+    "cpuPercent": 30,
+    "memoryMb": 458,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 8,
+    "t": 18000,
+    "type": "action",
+    "kind": "input",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/checkout",
+    "target": {
+      "selector": "#coupon",
+      "tag": "input",
+      "id": "coupon",
+      "label": "Coupon code",
+      "inputType": "text"
+    },
+    "value": {
+      "masked": false,
+      "text": "WELCOME10",
+      "length": 9,
+      "inputType": "text"
+    }
+  },
+  {
+    "seq": 28,
+    "t": 18500,
+    "type": "resource",
+    "cpuPercent": 36,
+    "memoryMb": 464,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 29,
+    "t": 20500,
+    "type": "resource",
+    "cpuPercent": 12,
+    "memoryMb": 470,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 9,
+    "t": 21000,
+    "type": "action",
+    "kind": "scroll",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/checkout",
+    "scroll": {
+      "x": 0,
+      "y": 420
+    }
+  },
+  {
+    "seq": 30,
+    "t": 22500,
+    "type": "resource",
+    "cpuPercent": 18,
+    "memoryMb": 476,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 31,
+    "t": 24500,
+    "type": "resource",
+    "cpuPercent": 24,
+    "memoryMb": 482,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 10,
+    "t": 26000,
+    "type": "action",
+    "kind": "click",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/checkout",
+    "target": {
+      "selector": "button[data-testid=place-order]",
+      "tag": "button",
+      "text": "Place order",
+      "role": "button",
+      "rect": {
+        "x": 640,
+        "y": 520,
+        "width": 160,
+        "height": 44
+      }
+    },
+    "pointer": {
+      "x": 720,
+      "y": 542,
+      "pageX": 720,
+      "pageY": 962,
+      "button": 0
+    }
+  },
+  {
+    "seq": 11,
+    "t": 26040,
+    "type": "console",
+    "level": "info",
+    "text": "placing order…",
+    "origin": "console-api",
+    "args": [
+      {
+        "kind": "string",
+        "preview": "placing order…"
+      }
+    ]
+  },
+  {
+    "seq": 12,
+    "t": 26060,
+    "type": "network",
+    "phase": "complete",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r4",
+    "method": "POST",
+    "url": "https://demo-shop.example.com/api/orders?token=[redacted]",
+    "host": "demo-shop.example.com",
+    "resourceType": "fetch",
+    "status": 500,
+    "statusText": "Internal Server Error",
+    "mimeType": "application/json",
+    "request": {
+      "headers": {
+        "content-type": "application/json",
+        "cookie": "[redacted]"
+      },
+      "body": {
+        "mimeType": "application/json",
+        "sizeBytes": 74,
+        "encoding": "utf8",
+        "truncated": false,
+        "text": "{\"cartId\":\"c_123\",\"coupon\":\"WELCOME10\",\"items\":[{\"sku\":\"SKU-1\",\"qty\":2}]}"
+      }
+    },
+    "response": {
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "mimeType": "application/json",
+        "sizeBytes": 88,
+        "encoding": "utf8",
+        "truncated": false,
+        "text": "{\"error\":\"coupon_service_unavailable\",\"message\":\"Upstream timeout calling coupons-svc\"}"
+      }
+    },
+    "timing": {
+      "durationMs": 1830,
+      "waitMs": 1800,
+      "receiveMs": 8
+    },
+    "redactions": [
+      "cookie",
+      "query:token"
+    ]
+  },
+  {
+    "seq": 32,
+    "t": 26500,
+    "type": "resource",
+    "cpuPercent": 30,
+    "memoryMb": 488,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 13,
+    "t": 27900,
+    "type": "console",
+    "level": "error",
+    "text": "Uncaught TypeError: Cannot read properties of undefined (reading 'id')",
+    "origin": "console-api",
+    "stack": [
+      {
+        "functionName": "onPlaceOrder",
+        "url": "https://demo-shop.example.com/assets/checkout.js",
+        "line": 88,
+        "column": 21
+      }
+    ]
+  },
+  {
+    "seq": 14,
+    "t": 27901,
+    "type": "error",
+    "source": "exception",
+    "name": "TypeError",
+    "message": "Cannot read properties of undefined (reading 'id')",
+    "stack": [
+      {
+        "functionName": "onPlaceOrder",
+        "url": "https://demo-shop.example.com/assets/checkout.js",
+        "line": 88,
+        "column": 21
+      }
+    ],
+    "url": "https://demo-shop.example.com/assets/checkout.js",
+    "line": 88,
+    "column": 21
+  },
+  {
+    "seq": 15,
+    "t": 28000,
+    "type": "console",
+    "level": "error",
+    "text": "Order failed: coupon_service_unavailable",
+    "origin": "console-api",
+    "args": [
+      {
+        "kind": "string",
+        "preview": "Order failed:"
+      },
+      {
+        "kind": "string",
+        "preview": "coupon_service_unavailable"
+      }
+    ]
+  },
+  {
+    "seq": 33,
+    "t": 28500,
+    "type": "resource",
+    "cpuPercent": 36,
+    "memoryMb": 494,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 34,
+    "t": 30500,
+    "type": "resource",
+    "cpuPercent": 12,
+    "memoryMb": 500,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 16,
+    "t": 31000,
+    "type": "action",
+    "kind": "click",
+    "actor": "user",
+    "url": "https://demo-shop.example.com/checkout",
+    "target": {
+      "selector": "button[data-testid=place-order]",
+      "tag": "button",
+      "text": "Place order",
+      "role": "button"
+    },
+    "pointer": {
+      "x": 720,
+      "y": 542,
+      "pageX": 720,
+      "pageY": 962,
+      "button": 0
+    }
+  },
+  {
+    "seq": 17,
+    "t": 31000,
+    "type": "marker",
+    "label": "Clicked again, still nothing",
+    "actor": "user"
+  },
+  {
+    "seq": 18,
+    "t": 31050,
+    "type": "network",
+    "phase": "failed",
+    "protocol": "h2",
+    "fromCache": false,
+    "requestId": "r5",
+    "method": "POST",
+    "url": "https://demo-shop.example.com/api/orders?token=[redacted]",
+    "host": "demo-shop.example.com",
+    "resourceType": "fetch",
+    "request": {
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    "timing": {
+      "durationMs": 5000
+    },
+    "failure": {
+      "errorText": "net::ERR_TIMED_OUT"
+    }
+  },
+  {
+    "seq": 35,
+    "t": 32500,
+    "type": "resource",
+    "cpuPercent": 18,
+    "memoryMb": 506,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 36,
+    "t": 34500,
+    "type": "resource",
+    "cpuPercent": 24,
+    "memoryMb": 512,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 37,
+    "t": 36500,
+    "type": "resource",
+    "cpuPercent": 30,
+    "memoryMb": 518,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  },
+  {
+    "seq": 38,
+    "t": 38500,
+    "type": "resource",
+    "cpuPercent": 36,
+    "memoryMb": 524,
+    "memoryLimitMb": 2048,
+    "pids": 38
+  }
+]

@@ -2,27 +2,36 @@
   "name": "pangash",
   "version": "0.1.0",
   "private": true,
-  "description": "Pangash — sandboxed browser debug agent with team replay + Cursor MCP",
+  "description": "Pangash — local-first bug recorder",
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
     "dev": "npm run dev -w @pangash/web",
+    "dev:fixture": "npm run dev:fixture -w @pangash/web",
     "build": "npm run build -w @pangash/web",
-    "lint": "npm run lint -w @pangash/web",
+    "start": "npm run start -w @pangash/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:seed": "node scripts/db-seed.mjs",
+    "db:generate": "npm run db:generate -w @pangash/db",
+    "cleanup": "node scripts/cleanup.mjs",
     "mcp:build": "npm run build -w @pangash/mcp",
     "mcp:start": "npm run start -w @pangash/mcp",
-    "mcp:dev": "npm run dev -w @pangash/mcp",
-    "docker:up": "docker compose up -d --build",
-    "docker:down": "docker compose down",
-    "docker:smoke": "node scripts/smoke-cdp.mjs",
-    "docker:smoke:bash": "bash scripts/smoke-cdp.sh"
+    "mcp:dev": "npm run dev -w @pangash/mcp"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
-  "allowScripts": {
-    "better-sqlite3@13.2.0": true
+  "devDependencies": {
+    "eslint": "^9.16.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.18.0"
   }
 }

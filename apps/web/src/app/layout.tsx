@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -29,7 +30,7 @@ const themeInitScript = `(() => {
   } catch {}
 })();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
@@ -50,16 +51,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 Pangash
               </Link>
               <Link
-                href="/sessions/new"
+                href="/api/v1/health"
                 className="text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
               >
-                Capture
-              </Link>
-              <Link
-                href="/sessions"
-                className="text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-              >
-                Sessions
+                Health
               </Link>
             </nav>
             <ThemeToggle />

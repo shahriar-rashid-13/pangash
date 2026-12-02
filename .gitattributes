@@ -1,4 +1,13 @@
-# Keep shell scripts LF so Git Bash / Docker entrypoints work on Windows checkouts
+* text=auto eol=lf
+*.{bat,cmd,ps1} text eol=crlf
 *.sh text eol=lf
-docker/chromium/entrypoint.sh text eol=lf
-.env.example text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.mp4 binary
+*.webm binary
+*.zip binary
+*.woff binary
+*.woff2 binary

@@ -1,25 +1,47 @@
-# Pangash Phase 0 — Chromium sandbox with CDP
-# Usage:
-#   docker compose up -d --build
-#   npm run docker:smoke
+# Pangash local infrastructure. Postgres is required. MinIO is the optional `s3` profile.
+# The sandbox worker joins this file once apps/worker/compose.yaml defines it (Track 02).
+# Stop with: docker compose stop
+# Never use `docker compose down -v` unless you mean to delete every recording in Postgres.
 
 name: pangash
 
+include:
+  - path: apps/worker/compose.yaml
+
 services:
-  chromium:
-    image: pangash-chromium:local
-    build:
-      context: ./docker/chromium
-      dockerfile: Dockerfile
-    container_name: ${CHROMIUM_SERVICE_NAME:-pangash-chromium}
-    ports:
-      - "${CDP_PORT:-9222}:9222"
+  postgres:
+    image: postgres:16-alpine
+    container_name: pangash-postgres
     environment:
-      CDP_PORT: "9222"
-      INTERNAL_CDP_PORT: "9223"
-      USER_DATA_DIR: /tmp/pangash-chromium-profile
-    shm_size: "256mb"
-    mem_limit: ${PANGASH_SESSION_MAX_MEMORY:-1024m}
-    cpus: ${PANGASH_SESSION_MAX_CPU:-1.0}
+      POSTGRES_USER: pangash
+      POSTGRES_PASSWORD: pangash
+      POSTGRES_DB: pangash
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pangash_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pangash -d pangash"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
     restart: unless-stopped
-    # Phase 0 uses an ephemeral in-container profile. Phase 1 can remount session storage.
+
+  minio:
+    profiles: ["s3"]
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: pangash-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: pangash
+      MINIO_ROOT_PASSWORD: pangashsecret
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - pangash_minio:/data
+    restart: unless-stopped
+
+volumes:
+  pangash_pgdata:
+  pangash_minio:
