@@ -1,15 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const EASE = "cubic-bezier(0.22,1,0.36,1)";
 
-const STEPS = [
-  { n: "01", title: "Record the tab", body: "The extension captures the page, the video, and what the browser did." },
-  { n: "02", title: "Replay one clock", body: "Video, console, network, and clicks stay lined up to the same moment." },
-  { n: "03", title: "Hand it over", body: "Share the link, or point Cursor at the recording through MCP." },
-];
+const TOOLS = ["Cursor", "Claude", "Codex"] as const;
 
 const REQUESTS = [
   ["POST", "204", "collect", "w-2/3"],
@@ -48,15 +44,8 @@ export function HomePage() {
         <ReplayFrame />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {STEPS.map((step) => (
-          <article key={step.n} className="rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-900">
-            <p className="font-mono text-xs text-teal-700 dark:text-teal-300">{step.n}</p>
-            <h2 className="mt-3 text-xl font-semibold tracking-tight">{step.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{step.body}</p>
-          </article>
-        ))}
-      </section>
+      <CaptureLoops />
+      <AgentStrip />
 
       <Tagline />
 
@@ -125,6 +114,130 @@ function ReplayFrame() {
         </div>
       </div>
     </div>
+  );
+}
+
+function useBeat(steps: number, ms: number): number {
+  const [beat, setBeat] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setBeat(steps - 1);
+      return;
+    }
+    const timer = window.setInterval(() => setBeat((value) => (value + 1) % steps), ms);
+    return () => window.clearInterval(timer);
+  }, [ms, steps]);
+  return beat;
+}
+
+function CaptureLoops() {
+  return (
+    <section className="grid gap-4 lg:grid-cols-2">
+      <ExtensionLoop />
+      <SandboxLoop />
+    </section>
+  );
+}
+
+function ExtensionLoop() {
+  const beat = useBeat(6, 900);
+  const recording = beat >= 1 && beat <= 3;
+  const done = beat >= 4;
+  const seconds = recording ? beat : done ? 4 : 0;
+  const rows = beat >= 2 ? beat - 1 : 0;
+  return (
+    <article className="flex flex-col gap-4 rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-900">
+      <div>
+        <p className="font-mono text-xs text-teal-700 dark:text-teal-300">01</p>
+        <h2 className="mt-2 text-xl font-semibold tracking-tight">Chrome extension</h2>
+        <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Record the tab you already have open. Console, network, and clicks come with the video.</p>
+      </div>
+      <div className="mx-auto w-full max-w-xs rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-950" aria-hidden>
+        <div className="mb-3 flex items-center justify-between text-xs font-semibold">
+          <span>Pangash</span>
+          <span className={recording ? "text-rose-600" : "text-zinc-400"}>{recording ? `Recording 0:0${seconds}` : done ? "Saved" : "Ready"}</span>
+        </div>
+        {recording ? (
+          <div className="rounded-lg bg-rose-600 py-2 text-center text-xs font-semibold text-white">Stop and save</div>
+        ) : (
+          <div className={`rounded-lg border px-3 py-2 text-xs font-medium ${beat === 0 ? "border-teal-600 text-teal-700 dark:text-teal-300" : "border-zinc-200 text-zinc-500 dark:border-zinc-700"}`}>
+            {done ? "Open recording" : "Record tab"}
+          </div>
+        )}
+        <ul className="mt-3 flex flex-col gap-1">
+          {REQUESTS.slice(0, 3).map(([method, status, name], index) => (
+            <li key={name} className="flex items-center gap-2 font-mono text-[10px] transition-opacity duration-500" style={{ opacity: index < rows || done ? 1 : 0.25, transitionTimingFunction: EASE }}>
+              <span className="w-8 text-sky-700 dark:text-sky-300">{method}</span>
+              <span className={status === "500" ? "text-rose-600" : "text-zinc-400"}>{status}</span>
+              <span className="truncate">{name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+  );
+}
+
+function SandboxLoop() {
+  const beat = useBeat(6, 900);
+  const typed = "https://shop.local/checkout".slice(0, Math.min(28, beat * 6));
+  const capturing = beat === 3;
+  const replay = beat >= 4;
+  return (
+    <article className="flex flex-col gap-4 rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-900">
+      <div>
+        <p className="font-mono text-xs text-teal-700 dark:text-teal-300">02</p>
+        <h2 className="mt-2 text-xl font-semibold tracking-tight">Sandbox</h2>
+        <p className="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">No extension on that machine. Open a page in the sandbox and capture the same clock.</p>
+      </div>
+      <div className="rounded-2xl border border-zinc-200 bg-white p-3 shadow-sm dark:border-zinc-700 dark:bg-zinc-950" aria-hidden>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 truncate rounded-lg bg-zinc-100 px-2 py-1.5 font-mono text-[11px] text-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+            {typed || "https://"}
+            {beat < 4 ? <span className="ml-px inline-block h-3 w-px bg-teal-600 align-middle" /> : null}
+          </div>
+          <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium text-white ${replay ? "bg-zinc-700" : "bg-teal-700"}`}>
+            {replay ? "Replay" : capturing ? "Capturing" : "Record"}
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-[1fr_auto] gap-2 text-[11px]">
+          <div className="rounded bg-zinc-950 px-2 py-3 text-zinc-500">checkout · place order</div>
+          <ul className="flex flex-col justify-center gap-1 font-mono">
+            {REQUESTS.slice(1).map(([method, status, name], index) => (
+              <li key={name} className={`flex gap-1 ${replay && index === 2 ? "text-rose-600" : "text-zinc-400"}`} style={{ opacity: replay || beat > index + 2 ? 1 : 0.3 }}>
+                <span>{method}</span>
+                <span>{status}</span>
+                <span>{name}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function AgentStrip() {
+  const beat = useBeat(TOOLS.length, 1400);
+  return (
+    <section className="rounded-2xl bg-zinc-100 p-6 dark:bg-zinc-900">
+      <p className="font-mono text-xs text-teal-700 dark:text-teal-300">03</p>
+      <h2 className="mt-2 max-w-[680px] text-xl font-semibold tracking-tight">Hand the same link to any agent</h2>
+      <p className="mt-1 max-w-[680px] text-sm leading-6 text-zinc-600 dark:text-zinc-400">Cursor, Claude, and Codex read the recording through MCP. The prompt is the link plus the failing request.</p>
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        {TOOLS.map((tool, index) => {
+          const on = index === beat;
+          return (
+            <div key={tool} className={`rounded-xl border bg-white p-3 transition-colors duration-500 dark:bg-zinc-950 ${on ? "border-teal-600" : "border-zinc-200 dark:border-zinc-800"}`} style={{ transitionTimingFunction: EASE }}>
+              <p className="text-sm font-semibold">{tool}</p>
+              <p className="mt-2 truncate font-mono text-[11px] text-zinc-500" style={{ opacity: on ? 1 : 0.45 }}>
+                investigate /r/order-500 · POST order
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
