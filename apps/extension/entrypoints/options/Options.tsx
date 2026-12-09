@@ -49,7 +49,10 @@ export function Options() {
 
   return (
     <main style={{ maxWidth: 520, margin: "24px auto", fontFamily: "sans-serif" }}>
-      <h1>Pangash</h1>
+      <h1 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <img src="/pangash-logo.png" alt="" width={32} height={32} />
+        Pangash
+      </h1>
       <label>WEB_URL<br /><input value={settings.webUrl} onChange={(event) => setSettings({ ...settings, webUrl: event.target.value })} style={{ width: "100%" }} /></label>
       <label>INGEST_KEY<br /><input value={settings.ingestKey} onChange={(event) => setSettings({ ...settings, ingestKey: event.target.value })} style={{ width: "100%" }} /></label>
       <label><input type="checkbox" checked={settings.captureBodies} onChange={(event) => setSettings({ ...settings, captureBodies: event.target.checked })} /> Capture network bodies</label>

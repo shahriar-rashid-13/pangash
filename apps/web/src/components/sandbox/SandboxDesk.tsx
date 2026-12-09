@@ -29,6 +29,7 @@ export function SandboxDesk() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [url, setUrl] = useState(PRESETS[1]?.url ?? "https://example.com");
   const [pageUrl, setPageUrl] = useState("");
+  const [addressEdit, setAddressEdit] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [stats, setStats] = useState({ cpuPercent: 0, memoryMb: 0, memoryLimitMb: 0, elapsedMs: 0, maxDurationSec: 300 });
@@ -53,19 +54,18 @@ export function SandboxDesk() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (phase !== "recording") return;
-      const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
-      if (event.key === "Escape") event.preventDefault();
-      send({ type: "key", kind: event.type === "keyup" ? "up" : "down", key: event.key, code: event.code, text: event.key.length === 1 ? event.key : undefined });
+      if (phase !== "recording" || addressEdit) return;
+      event.preventDefault();
+      const mods = (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
+      send({ type: "key", kind: event.type === "keyup" ? "up" : "down", key: event.key, code: event.code, text: event.key.length === 1 ? event.key : undefined, modifiers: mods });
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
     };
-  }, [phase]);
+  }, [phase, addressEdit]);
 
   function send(message: SandboxClientMsg) {
     const socket = socketRef.current;
@@ -165,14 +165,21 @@ export function SandboxDesk() {
         <label className="flex min-w-72 flex-1 flex-col gap-1 text-sm">
           Address
           <input
-            value={pageUrl || url}
+            value={addressEdit || !pageUrl ? url : pageUrl}
+            readOnly={phase === "recording" && !addressEdit}
+            onPointerDown={() => {
+              if (pageUrl) setUrl(pageUrl);
+              setAddressEdit(true);
+            }}
             onChange={(event) => {
               setUrl(event.target.value);
               setPageUrl("");
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && phase === "recording") send({ type: "navigate", url });
-              if (event.key === "Enter" && (phase === "idle" || phase === "offline" || phase === "failed")) void start();
+              if (event.key !== "Enter") return;
+              setAddressEdit(false);
+              if (phase === "recording") send({ type: "navigate", url });
+              if (phase === "idle" || phase === "offline" || phase === "failed") void start();
             }}
             className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
           />
@@ -216,11 +223,14 @@ export function SandboxDesk() {
 
       <canvas
         ref={canvasRef}
-        className="w-full max-w-full rounded-md border border-zinc-300 bg-black dark:border-zinc-700"
+        tabIndex={0}
+        className="w-full max-w-full rounded-md border border-zinc-300 bg-black outline-none focus:ring-2 focus:ring-teal-600 dark:border-zinc-700"
         style={{ aspectRatio: `${viewport.current.width} / ${viewport.current.height}` }}
         onMouseMove={(event) => send({ type: "mouse", kind: "move", ...point(event) })}
         onMouseDown={(event) => {
           event.preventDefault();
+          setAddressEdit(false);
+          event.currentTarget.focus();
           const button = event.button === 1 ? 1 : event.button === 2 ? 2 : 0;
           send({ type: "mouse", kind: "down", button, clickCount: 1, ...point(event) });
         }}
@@ -237,23 +247,25 @@ export function SandboxDesk() {
           const text = event.clipboardData.getData("text");
           if (text) send({ type: "text", text });
         }}
-        tabIndex={0}
       />
+      {phase === "recording" ? (
+        <p className="text-xs text-zinc-500">Click the page, then type. The address box only edits the URL.</p>
+      ) : null}
 
       <section className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Stat label="CPU" value={`${stats.cpuPercent}%`} />
-        <Stat label="RAM" value={`${stats.memoryMb} / ${stats.memoryLimitMb} MB`} />
-        <Stat label="Time left" value={`${left}s`} />
-        <Stat label="State" value={phase} />
+        <Stat label="CPU" value={`${stats.cpuPercent}%`} tone="bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-100" />
+        <Stat label="RAM" value={`${stats.memoryMb} / ${stats.memoryLimitMb} MB`} tone="bg-violet-50 text-violet-950 dark:bg-violet-950 dark:text-violet-100" />
+        <Stat label="Time left" value={`${left}s`} tone="bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100" />
+        <Stat label="State" value={phase} tone="bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100" />
       </section>
     </main>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
-    <div className="rounded-md border border-zinc-200 px-3 py-2 dark:border-zinc-800">
-      <div className="text-zinc-500">{label}</div>
+    <div className={`rounded-2xl border border-transparent px-3 py-2 ${tone}`}>
+      <div className="text-xs opacity-70">{label}</div>
       <div className="font-medium">{value}</div>
     </div>
   );

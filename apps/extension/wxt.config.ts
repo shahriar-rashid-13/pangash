@@ -4,6 +4,16 @@ export default defineConfig({
   manifest: {
     name: "Pangash",
     description: "Record the current tab into the local Pangash app",
+    icons: {
+      16: "pangash-logo.png",
+      32: "pangash-logo.png",
+      48: "pangash-logo.png",
+      128: "pangash-logo.png",
+    },
+    action: {
+      default_title: "Pangash",
+      default_icon: "pangash-logo.png",
+    },
     permissions: [
       "debugger",
       "tabs",

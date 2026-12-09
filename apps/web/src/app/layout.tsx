@@ -46,8 +46,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav className="flex items-center gap-5 text-sm">
               <Link
                 href="/"
-                className="font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+                className="flex items-center gap-2 font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
               >
+                <img src="/pangash-logo.png" alt="" className="h-7 w-7" />
                 Pangash
               </Link>
               <Link

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Comment, PangashEvent, Recording } from "@pangash/schema";
+import type { Comment, NetworkEvent, PangashEvent, Recording } from "@pangash/schema";
 import { AnnotationLayer } from "@/components/annotation";
 import { IntegrationsMenu } from "@/components/integrations/IntegrationsMenu";
 import { formatClock, mediaTimeMs, seekSeconds } from "@/lib/viewer/clock";
@@ -9,13 +9,26 @@ import { toCurl } from "@/lib/viewer/curl";
 import { describeSteps, stepsMarkdown } from "@/lib/viewer/steps";
 
 type Tab = "info" | "console" | "network" | "actions" | "comments";
+type NetFilter = "all" | "fetch" | "doc" | "js" | "css" | "media" | "font" | "ws" | "other";
+
+const NET_FILTERS: { id: NetFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "fetch", label: "Fetch" },
+  { id: "doc", label: "Doc" },
+  { id: "js", label: "JS" },
+  { id: "css", label: "CSS" },
+  { id: "media", label: "Media" },
+  { id: "font", label: "Font" },
+  { id: "ws", label: "WS" },
+  { id: "other", label: "Other" },
+];
 
 export function Replay({ initial }: { initial: Recording }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [recording, setRecording] = useState(initial);
   const [events, setEvents] = useState<PangashEvent[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
-  const [tab, setTab] = useState<Tab>("console");
+  const [tab, setTab] = useState<Tab>("network");
   const [t, setT] = useState(0);
   const [follow, setFollow] = useState(true);
   const [selected, setSelected] = useState<number | null>(null);
@@ -23,6 +36,11 @@ export function Replay({ initial }: { initial: Recording }) {
   const [note, setNote] = useState("");
   const [commentBody, setCommentBody] = useState("");
   const [author, setAuthor] = useState("");
+  const [netFilter, setNetFilter] = useState<NetFilter>("all");
+  const [errorsOnly, setErrorsOnly] = useState(false);
+  const [query, setQuery] = useState("");
+  const [wide, setWide] = useState(false);
+  const [rawJson, setRawJson] = useState(false);
 
   const segment = recording.video?.segments[0];
   const startOffset = segment?.startOffsetMs ?? 0;
@@ -43,9 +61,9 @@ export function Replay({ initial }: { initial: Recording }) {
       const all: PangashEvent[] = [];
       let after: number | undefined;
       for (let page = 0; page < 20; page += 1) {
-        const query = new URLSearchParams({ limit: "2000" });
-        if (after !== undefined) query.set("after", String(after));
-        const response = await fetch(`/api/v1/recordings/${recording.id}/events?${query}`);
+        const params = new URLSearchParams({ limit: "2000" });
+        if (after !== undefined) params.set("after", String(after));
+        const response = await fetch(`/api/v1/recordings/${recording.id}/events?${params}`);
         if (!response.ok) break;
         const body = (await response.json()) as { events: PangashEvent[]; nextAfterSeq: number | null };
         all.push(...body.events);
@@ -76,9 +94,28 @@ export function Replay({ initial }: { initial: Recording }) {
   }, [recording.id]);
 
   const steps = useMemo(() => describeSteps(events), [events]);
-  const network = events.filter((event) => event.type === "network");
+  const network = events.filter((event): event is NetworkEvent => event.type === "network");
   const consoleEvents = events.filter((event) => event.type === "console" || event.type === "error");
+  const markers = events.filter(
+    (event) =>
+      event.type === "error" ||
+      event.type === "action" ||
+      event.type === "navigation" ||
+      event.type === "marker" ||
+      (event.type === "network" && (event.phase === "failed" || (event.status ?? 0) >= 400)),
+  );
+  const needle = query.trim().toLowerCase();
+  const visibleNetwork = network.filter((event) => {
+    if (netFilter !== "all" && netBucket(event) !== netFilter) return false;
+    if (errorsOnly && event.phase !== "failed" && (event.status ?? 0) < 400) return false;
+    if (!needle) return true;
+    return `${event.method} ${event.url} ${event.host} ${event.status ?? ""}`.toLowerCase().includes(needle);
+  });
+  const maxDuration = Math.max(1, ...visibleNetwork.map((event) => event.timing.durationMs ?? 0));
+  const selectedEvent = network.find((event) => event.seq === selected);
+  const bucketCount = (id: NetFilter) => id === "all" ? network.length : network.filter((event) => netBucket(event) === id).length;
   const active = events.filter((event) => event.t <= t).at(-1);
+  const shot = recording.screenshots[0];
 
   function seek(next: number) {
     setT(next);
@@ -89,6 +126,7 @@ export function Replay({ initial }: { initial: Recording }) {
   async function copy(text: string) {
     await navigator.clipboard.writeText(text);
     setNote("Copied");
+    window.setTimeout(() => setNote(""), 1600);
   }
 
   async function postComment() {
@@ -108,123 +146,177 @@ export function Replay({ initial }: { initial: Recording }) {
     setComments((current) => [...current, created]);
   }
 
-  const shot = recording.screenshots[0];
-
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
-      <section className="flex flex-col gap-3">
+    <main className={`mx-auto grid w-full gap-4 px-4 py-4 ${wide ? "h-[calc(100dvh-3.5rem)] max-w-none overflow-hidden lg:grid-cols-[220px_minmax(0,1fr)]" : "max-w-[1440px] flex-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]"}`}>
+      <section className={`flex flex-col gap-3 ${wide ? "min-h-0 overflow-auto" : ""}`}>
         <header className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold">{recording.title || recording.id}</h1>
-          <span className="rounded bg-zinc-200 px-2 py-0.5 text-xs dark:bg-zinc-800">{recording.source}</span>
-          <span className="rounded bg-zinc-200 px-2 py-0.5 text-xs dark:bg-zinc-800">{recording.status}</span>
-          <span className="text-sm text-zinc-500">{formatClock(recording.durationMs)}</span>
-          <button type="button" className="rounded border px-2 py-1 text-sm" onClick={() => void copy(`${location.origin}/r/${recording.id}`)}>
+          <h1 className="max-w-full truncate text-lg font-semibold tracking-tight">{recording.title || recording.page.url}</h1>
+          <Pill tone="sky">{recording.source}</Pill>
+          <Pill tone={recording.status === "ready" ? "emerald" : recording.status === "failed" ? "rose" : "amber"}>{recording.status}</Pill>
+          <span className="font-mono text-xs text-zinc-500">{formatClock(recording.durationMs)}</span>
+        </header>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(`${location.origin}/r/${recording.id}`)}>
             Copy link
           </button>
-          <button type="button" className="rounded border px-2 py-1 text-sm" onClick={() => void copy(`Use the Pangash MCP: investigate ${location.origin}/r/${recording.id}`)}>
+          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(`Use the Pangash MCP: investigate ${location.origin}/r/${recording.id}`)}>
             Copy MCP prompt
           </button>
           <IntegrationsMenu />
-        </header>
-        {note ? <p className="text-sm text-zinc-500">{note}</p> : null}
+          {note ? <span className="self-center text-xs text-teal-700 dark:text-teal-300">{note}</span> : null}
+        </div>
         {segment ? (
-          <video
-            ref={videoRef}
-            className="w-full rounded bg-black"
-            src={segment.asset.url}
-            poster={segment.poster?.url}
-            controls
-            onTimeUpdate={(event) => setT(mediaTimeMs(startOffset, event.currentTarget.currentTime))}
-          />
+          <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 shadow-sm dark:border-zinc-800">
+            <video
+              ref={videoRef}
+              className="aspect-video w-full bg-black"
+              src={segment.asset.url}
+              poster={segment.poster?.url}
+              controls
+              onTimeUpdate={(event) => setT(mediaTimeMs(startOffset, event.currentTarget.currentTime))}
+            />
+          </div>
         ) : shot ? (
-          <div className="relative">
-            <img src={shot.asset.url} alt="" className="w-full rounded" />
+          <div className="relative overflow-hidden rounded-2xl border border-zinc-200 shadow-sm dark:border-zinc-800">
+            <img src={shot.asset.url} alt="" className="w-full" />
             <AnnotationLayer />
           </div>
         ) : (
-          <p className="rounded border p-6 text-sm">No video yet. Events are listed on the right.</p>
+          <p className="rounded-2xl border border-dashed border-zinc-300 p-6 text-sm text-zinc-500 dark:border-zinc-700">No video yet. Events are listed on the right.</p>
         )}
-        <div className="flex flex-wrap gap-1">
-          {events
-            .filter((event) => event.type === "error" || event.type === "action" || event.type === "navigation" || (event.type === "network" && (event.phase === "failed" || (event.status ?? 0) >= 400)))
-            .slice(0, 80)
-            .map((event) => (
-              <button
-                key={event.seq}
-                type="button"
-                title={event.type}
-                className={`h-3 w-3 rounded-full ${markerColor(event)}`}
-                style={{ marginLeft: `${recording.durationMs ? (event.t / recording.durationMs) * 4 : 0}px` }}
-                onClick={() => {
-                  seek(event.t);
-                  if (event.type === "network") setTab("network");
-                  if (event.type === "console" || event.type === "error") setTab("console");
-                  if (event.type === "action" || event.type === "navigation") setTab("actions");
-                }}
-              />
-            ))}
+        <div className="relative h-8 rounded-full bg-zinc-200/80 dark:bg-zinc-800">
+          <div
+            className="absolute top-0 h-full rounded-full bg-teal-500/30"
+            style={{ width: `${recording.durationMs ? Math.min(100, (t / recording.durationMs) * 100) : 0}%` }}
+          />
+          {markers.slice(0, 120).map((event) => (
+            <button
+              key={event.seq}
+              type="button"
+              title={`${event.type} ${formatClock(event.t)}`}
+              className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white dark:ring-zinc-900 ${markerColor(event)}`}
+              style={{ left: `${recording.durationMs ? Math.min(100, (event.t / recording.durationMs) * 100) : 0}%` }}
+              onClick={() => openEvent(event, setTab, seek)}
+            />
+          ))}
         </div>
-        <p className="font-mono text-sm">t {formatClock(t)}</p>
+        <p className="font-mono text-xs text-zinc-500">t {formatClock(t)}</p>
+        {wide ? null : (
+          <CommentBox
+            comments={comments}
+            author={author}
+            body={commentBody}
+            t={t}
+            editToken={editToken}
+            onAuthor={setAuthor}
+            onBody={setCommentBody}
+            onSeek={seek}
+            onPost={() => void postComment()}
+          />
+        )}
       </section>
-      <section className="flex min-h-96 flex-col rounded border border-zinc-200 dark:border-zinc-800">
-        <div className="flex flex-wrap gap-1 border-b p-2">
+
+      <section className={`flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${wide ? "min-h-0" : "min-h-[36rem]"}`}>
+        <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
+          <h2 className="text-sm font-semibold">DevTools</h2>
+          <span className="flex gap-1">
+            <button type="button" className={`rounded-full px-2 py-0.5 text-xs ${wide ? "bg-sky-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setWide((value) => !value)}>
+              {wide ? "Split view" : "Widen"}
+            </button>
+            <button type="button" className={`rounded-full px-2 py-0.5 text-xs ${follow ? "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-100" : "text-zinc-500"}`} onClick={() => setFollow((value) => !value)}>
+              Follow {follow ? "on" : "off"}
+            </button>
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-1 border-b border-zinc-100 px-2 py-2 dark:border-zinc-800">
           {(["info", "console", "network", "actions", "comments"] as Tab[]).map((name) => (
-            <button key={name} type="button" className={`rounded px-2 py-1 text-sm ${tab === name ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : ""}`} onClick={() => setTab(name)}>
-              {name} {countFor(name, recording, comments.length)}
+            <button
+              key={name}
+              type="button"
+              className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${tab === name ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"}`}
+              onClick={() => setTab(name)}
+            >
+              {name}
+              <span className="ml-1 opacity-70">{countFor(name, recording, comments.length)}</span>
             </button>
           ))}
-          <button type="button" className="ml-auto text-sm" onClick={() => setFollow((value) => !value)}>
-            Follow {follow ? "on" : "off"}
-          </button>
         </div>
-        <div className="max-h-[70vh] overflow-auto p-2 text-sm">
+        <div className={wide ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-auto"}>
           {tab === "info" ? <Info recording={recording} /> : null}
-          {tab === "console"
-            ? consoleEvents.map((event) => (
-                <button key={event.seq} type="button" className={`block w-full rounded px-2 py-1 text-left ${active?.seq === event.seq && follow ? "bg-amber-100 dark:bg-amber-950" : ""}`} onClick={() => seek(event.t)}>
-                  <span className="font-mono text-zinc-500">{formatClock(event.t)}</span> {event.type === "console" ? event.text : event.message}
-                </button>
-              ))
-            : null}
-          {tab === "network"
-            ? network.map((event) => (
-                <div key={event.seq}>
-                  <button type="button" className="grid w-full grid-cols-[4rem_3rem_1fr_4rem] gap-2 px-2 py-1 text-left" onClick={() => { setSelected(event.seq); seek(event.t); }}>
-                    <span>{event.method}</span>
-                    <span>{event.status ?? event.phase}</span>
-                    <span className="truncate">{pathOf(event.url)}</span>
-                    <span>{event.timing.durationMs ?? ""}</span>
+          {tab === "console" ? (
+            <ul>
+              {consoleEvents
+                .filter((event) => !needle || textOf(event).toLowerCase().includes(needle))
+                .map((event) => (
+                  <li key={event.seq}>
+                    <button type="button" className={`grid w-full grid-cols-[4.5rem_1fr] gap-2 px-3 py-1.5 text-left text-sm ${rowTone(event)} ${active?.seq === event.seq && follow ? "ring-1 ring-inset ring-teal-400" : ""}`} onClick={() => seek(event.t)}>
+                      <span className="font-mono text-[11px] text-zinc-500">{formatClock(event.t)}</span>
+                      <span className="whitespace-pre-wrap break-words">{textOf(event)}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          ) : null}
+          {tab === "network" ? (
+            <div className={wide ? "grid h-full min-h-0 lg:grid-cols-[minmax(240px,0.7fr)_minmax(360px,1.3fr)]" : ""}>
+            <div className={wide ? "min-h-0 overflow-auto" : "min-w-0"}>
+              <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-zinc-100 bg-white/95 px-2 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter" className="mr-1 w-28 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+                {NET_FILTERS.map((filter) => (
+                  <button key={filter.id} type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${netFilter === filter.id ? "bg-sky-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setNetFilter((current) => current === filter.id && filter.id !== "all" ? "all" : filter.id)}>
+                    {filter.label} {bucketCount(filter.id)}
                   </button>
-                  {selected === event.seq ? <NetworkDetail event={event} onCopy={(text) => void copy(text)} /> : null}
+                ))}
+                <button type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${errorsOnly ? "bg-rose-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setErrorsOnly((value) => !value)}>
+                  Errors
+                </button>
+              </div>
+              <div className="grid grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_4.5rem] gap-2 px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
+                <span>Method</span><span>Status</span><span>Name</span><span>Time</span><span>Waterfall</span>
+              </div>
+              {visibleNetwork.map((event) => (
+                <div key={event.seq} className={active?.seq === event.seq && follow ? "bg-teal-50 dark:bg-teal-950/40" : ""}>
+                  <button type="button" className="grid w-full grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_4.5rem] items-center gap-2 px-3 py-1.5 text-left text-xs" onClick={() => { setSelected(event.seq); seek(event.t); }}>
+                    <span className={`font-semibold ${methodTone(event.method)}`}>{event.method}</span>
+                    <span className={`font-mono ${statusTone(event)}`}>{event.status ?? event.phase}</span>
+                    <span className="truncate" title={event.url}>{nameOf(event.url)}</span>
+                    <span className="font-mono text-zinc-500">{event.timing.durationMs ?? ""}</span>
+                    <Waterfall timing={event.timing} max={maxDuration} />
+                  </button>
+                  {!wide && selected === event.seq ? <NetworkDetail event={event} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} fill={false} /> : null}
                 </div>
-              ))
-            : null}
+              ))}
+              {visibleNetwork.length === 0 ? <p className="px-3 py-4 text-xs text-zinc-500">No {netFilter === "all" ? "" : `${netFilter} `}requests match. Click the active chip to show all {network.length}.</p> : null}
+            </div>
+            {wide ? (
+              <div className="flex min-h-0 flex-col overflow-hidden border-t border-zinc-100 lg:border-t-0 lg:border-l dark:border-zinc-800">
+                {selectedEvent ? <NetworkDetail event={selectedEvent} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} fill /> : <p className="p-3 text-xs text-zinc-500">Select a request.</p>}
+              </div>
+            ) : null}
+            </div>
+          ) : null}
           {tab === "actions" ? (
             <div>
-              <button type="button" className="mb-2 rounded border px-2 py-1" onClick={() => void copy(stepsMarkdown(steps))}>
-                Copy steps
-              </button>
-              {steps.map((step) => (
-                <button key={step.seq} type="button" className="block w-full px-2 py-1 text-left" onClick={() => seek(step.t)}>
-                  <span className="font-mono text-zinc-500">{formatClock(step.t)}</span> {step.actor === "agent" ? "agent " : ""}
-                  {step.text}
+              <div className="flex justify-end px-3 py-2">
+                <button type="button" className="rounded-full border border-zinc-200 px-2 py-1 text-xs dark:border-zinc-700" onClick={() => void copy(stepsMarkdown(steps))}>
+                  Copy steps
                 </button>
-              ))}
+              </div>
+              <ul>
+                {steps.map((step) => (
+                  <li key={step.seq}>
+                    <button type="button" className={`grid w-full grid-cols-[4.5rem_1fr] gap-2 px-3 py-1.5 text-left text-sm ${stepTone(step.text)}`} onClick={() => seek(step.t)}>
+                      <span className="font-mono text-[11px] text-zinc-500">{formatClock(step.t)}</span>
+                      <span>{step.actor === "agent" ? "agent " : ""}{step.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : null}
           {tab === "comments" ? (
-            <div className="flex flex-col gap-2">
-              {comments.map((comment) => (
-                <button key={comment.id} type="button" className="text-left" onClick={() => comment.t !== null && seek(comment.t)}>
-                  <strong>{comment.authorName}</strong> {comment.t === null ? "" : formatClock(comment.t)} {comment.body}
-                </button>
-              ))}
-              <input value={author} onChange={(event) => setAuthor(event.target.value)} placeholder="Name" className="rounded border px-2 py-1" />
-              <textarea value={commentBody} onChange={(event) => setCommentBody(event.target.value)} placeholder={`Comment at ${formatClock(t)}`} className="rounded border px-2 py-1" />
-              <button type="button" className="rounded bg-zinc-900 px-3 py-1 text-white dark:bg-zinc-100 dark:text-zinc-950" onClick={() => void postComment()}>
-                Comment
-              </button>
-              {editToken ? <p className="text-xs text-zinc-500">Creator token is stored for this recording.</p> : null}
+            <div className="p-3">
+              <CommentBox comments={comments} author={author} body={commentBody} t={t} editToken={editToken} onAuthor={setAuthor} onBody={setCommentBody} onSeek={seek} onPost={() => void postComment()} />
             </div>
           ) : null}
         </div>
@@ -234,49 +326,285 @@ export function Replay({ initial }: { initial: Recording }) {
 }
 
 function Info({ recording }: { recording: Recording }) {
+  const rows = [
+    ["URL", recording.page.url],
+    ["Started", new Date(recording.startedAtEpochMs).toLocaleString()],
+    ["Browser", `${recording.device.browser.name} ${recording.device.browser.version}`],
+    ["OS", recording.device.os.name],
+    ["Viewport", `${recording.device.viewport.width}×${recording.device.viewport.height} @${recording.device.viewport.dpr}x`],
+    ["Language", recording.device.language],
+    ["Timezone", recording.device.timezone],
+    ["Id", recording.id],
+  ];
   return (
-    <dl className="grid grid-cols-[8rem_1fr] gap-1">
-      <dt>URL</dt><dd className="truncate">{recording.page.url}</dd>
-      <dt>Browser</dt><dd>{recording.device.browser.name} {recording.device.browser.version}</dd>
-      <dt>OS</dt><dd>{recording.device.os.name}</dd>
-      <dt>Viewport</dt><dd>{recording.device.viewport.width}×{recording.device.viewport.height}</dd>
-      <dt>Id</dt><dd className="truncate">{recording.id}</dd>
+    <dl className="divide-y divide-zinc-100 dark:divide-zinc-800">
+      {rows.map(([label, value]) => (
+        <div key={label} className="grid grid-cols-[7rem_1fr] gap-3 px-3 py-2 text-sm">
+          <dt className="text-zinc-500">{label}</dt>
+          <dd className="truncate">{value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
 
-function NetworkDetail({ event, onCopy }: { event: Extract<PangashEvent, { type: "network" }>; onCopy: (text: string) => void }) {
-  const body = event.response?.body?.text || event.request.body?.text || "";
+function CommentBox({
+  comments,
+  author,
+  body,
+  t,
+  editToken,
+  onAuthor,
+  onBody,
+  onSeek,
+  onPost,
+}: {
+  comments: Comment[];
+  author: string;
+  body: string;
+  t: number;
+  editToken: string;
+  onAuthor: (value: string) => void;
+  onBody: (value: string) => void;
+  onSeek: (t: number) => void;
+  onPost: () => void;
+}) {
   return (
-    <div className="mb-2 rounded bg-zinc-100 p-2 dark:bg-zinc-900">
-      <p className="break-all">{event.url}</p>
-      {event.redactions?.length ? <p>redacted: {event.redactions.join(", ")}</p> : null}
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{body || "No inline body"}</pre>
-      <button type="button" className="mr-2 underline" onClick={() => onCopy(toCurl({ method: event.method, url: event.url, headers: event.request.headers, body: event.request.body?.text }))}>
-        Copy as cURL
-      </button>
-      {body ? (
-        <button type="button" className="underline" onClick={() => onCopy(body)}>
-          Copy response
+    <div className="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+      <h2 className="text-sm font-semibold">Comments</h2>
+      {comments.length === 0 ? <p className="text-xs text-zinc-500">No comments yet.</p> : null}
+      {comments.map((comment) => (
+        <button key={comment.id} type="button" className="rounded-lg bg-zinc-50 px-2 py-1.5 text-left text-sm dark:bg-zinc-950" onClick={() => comment.t !== null && onSeek(comment.t)}>
+          <strong className="text-teal-800 dark:text-teal-200">{comment.authorName}</strong>{" "}
+          <span className="font-mono text-[11px] text-zinc-500">{comment.t === null ? "" : formatClock(comment.t)}</span>{" "}
+          {comment.body}
         </button>
-      ) : null}
+      ))}
+      <input value={author} onChange={(event) => onAuthor(event.target.value)} placeholder="Name" className="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+      <textarea value={body} onChange={(event) => onBody(event.target.value)} placeholder={`Comment at ${formatClock(t)}`} className="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-950" />
+      <button type="button" className="self-start rounded-full bg-teal-700 px-3 py-1 text-sm text-white" onClick={onPost}>
+        Comment
+      </button>
+      {editToken ? <p className="text-xs text-zinc-500">Creator token is stored for this recording.</p> : null}
     </div>
   );
 }
 
-function pathOf(url: string): string {
+function NetworkDetail({ event, raw, onRaw, onCopy, fill }: { event: NetworkEvent; raw: boolean; onRaw: (value: boolean) => void; onCopy: (text: string) => void; fill: boolean }) {
+  const [part, setPart] = useState<"headers" | "request" | "response">("response");
+  const responseText = event.response?.body?.text || "";
+  const requestText = event.request.body?.text || "";
+  const responseJson = parseJson(responseText);
+  const requestJson = parseJson(requestText);
+  return (
+    <div className={fill ? "flex h-full min-h-0 flex-col p-2 text-xs" : "p-2 text-xs"}>
+      <p className="break-all text-zinc-700 dark:text-zinc-200">{event.url}</p>
+      <p className="mt-1 text-zinc-500">{event.method} {event.status ?? event.phase} · {event.resourceType} · {event.mimeType || event.response?.body?.mimeType || "no mime"}</p>
+      {event.redactions?.length ? <p className="mt-1 text-rose-700 dark:text-rose-300">redacted: {event.redactions.join(", ")}</p> : null}
+      <div className="mt-2 flex flex-wrap gap-1">
+        {(["headers", "request", "response"] as const).map((name) => (
+          <button key={name} type="button" className={`rounded-full px-2 py-0.5 capitalize ${part === name ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950" : "bg-zinc-100 dark:bg-zinc-800"}`} onClick={() => setPart(name)}>
+            {name}
+          </button>
+        ))}
+        <button type="button" className={`rounded-full px-2 py-0.5 ${raw ? "bg-amber-500 text-white" : "bg-zinc-100 dark:bg-zinc-800"}`} onClick={() => onRaw(!raw)}>
+          Raw JSON {raw ? "on" : "off"}
+        </button>
+        <button type="button" className="rounded-full px-2 py-0.5 text-sky-800 underline dark:text-sky-200" onClick={() => onCopy(toCurl({ method: event.method, url: event.url, headers: event.request.headers, body: requestText }))}>
+          Copy as cURL
+        </button>
+      </div>
+      {part === "headers" ? (
+        <div className={`mt-2 space-y-2 ${fill ? "min-h-0 flex-1 overflow-auto" : ""}`}>
+          <HeaderList title="Response headers" headers={event.response?.headers} />
+          <HeaderList title="Request headers" headers={event.request.headers} />
+        </div>
+      ) : null}
+      {part === "request" ? <BodyView text={requestText} json={requestJson} raw={raw} omitted={event.request.body?.omittedReason} fill={fill} /> : null}
+      {part === "response" ? <BodyView text={responseText} json={responseJson} raw={raw} omitted={event.response?.body?.omittedReason} fill={fill} /> : null}
+    </div>
+  );
+}
+
+function HeaderList({ title, headers }: { title: string; headers?: Record<string, string> }) {
+  const rows = Object.entries(headers ?? {});
+  return (
+    <div>
+      <p className="font-medium text-zinc-500">{title}</p>
+      {rows.length === 0 ? <p className="text-zinc-400">None captured.</p> : null}
+      <dl>
+        {rows.map(([key, value]) => (
+          <div key={key} className="grid grid-cols-[9rem_minmax(0,1fr)] gap-2 border-b border-zinc-100 py-1 dark:border-zinc-800">
+            <dt className="truncate text-violet-700 dark:text-violet-300">{key}</dt>
+            <dd className="break-all">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function BodyView({ text, json, raw, omitted, fill }: { text: string; json: unknown; raw: boolean; omitted?: string; fill: boolean }) {
+  const box = fill ? "mt-2 min-h-0 flex-1 overflow-auto" : "mt-2 max-h-[32rem] overflow-auto";
+  if (!text) return <p className="mt-2 text-zinc-500">{omitted ? `Body omitted (${omitted}).` : "No inline body."}</p>;
+  if (raw || json === undefined) {
+    return <pre className={`${box} whitespace-pre-wrap rounded-lg bg-zinc-50 p-2 dark:bg-zinc-950`}>{json === undefined ? text : JSON.stringify(json, null, 2)}</pre>;
+  }
+  return (
+    <div className={`${box} rounded-lg bg-zinc-50 p-2 dark:bg-zinc-950`}>
+      <JsonNode value={json} />
+    </div>
+  );
+}
+
+function JsonNode({ value, depth = 0 }: { value: unknown; depth?: number }) {
+  if (Array.isArray(value)) {
+    return (
+      <ul className={depth ? "ml-3 border-l border-zinc-200 pl-2 dark:border-zinc-700" : ""}>
+        {value.map((item, index) => (
+          <li key={index} className="py-0.5">
+            <span className="font-mono text-zinc-400">{index}</span> <JsonNode value={item} depth={depth + 1} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (value && typeof value === "object") {
+    return (
+      <ul className={depth ? "ml-3 border-l border-zinc-200 pl-2 dark:border-zinc-700" : ""}>
+        {Object.entries(value).map(([key, child]) => (
+          <li key={key} className="py-0.5">
+            <span className="font-medium text-violet-700 dark:text-violet-300">{key}</span>
+            {child && typeof child === "object" ? <JsonNode value={child} depth={depth + 1} /> : <span>: <JsonPrimitive value={child} /></span>}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return <JsonPrimitive value={value} />;
+}
+
+function JsonPrimitive({ value }: { value: unknown }) {
+  const tone = typeof value === "string" ? "text-emerald-700 dark:text-emerald-300" : typeof value === "number" ? "text-sky-700 dark:text-sky-300" : "text-amber-700 dark:text-amber-300";
+  return <span className={`break-all font-mono ${tone}`}>{JSON.stringify(value)}</span>;
+}
+
+function parseJson(text: string): unknown | undefined {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function Waterfall({ timing, max }: { timing: NetworkEvent["timing"]; max: number }) {
+  const parts = [
+    ["bg-zinc-300", timing.queuedMs],
+    ["bg-sky-400", timing.dnsMs],
+    ["bg-amber-400", timing.connectMs],
+    ["bg-violet-400", timing.tlsMs],
+    ["bg-emerald-400", timing.sendMs],
+    ["bg-orange-400", timing.waitMs],
+    ["bg-teal-500", timing.receiveMs],
+  ] as const;
+  const known = parts.reduce((sum, part) => sum + (part[1] ?? 0), 0);
+  const duration = timing.durationMs ?? known;
+  return (
+    <span className="flex h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+      {known > 0
+        ? parts.map(([color, value]) =>
+            value ? <span key={color} className={color} style={{ width: `${(value / max) * 100}%` }} /> : null,
+          )
+        : <span className="bg-teal-500" style={{ width: `${(duration / max) * 100}%` }} />}
+    </span>
+  );
+}
+
+function Pill({ children, tone }: { children: string; tone: "sky" | "emerald" | "amber" | "rose" }) {
+  const tones = {
+    sky: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+    emerald: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+    amber: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+    rose: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
+  };
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>{children}</span>;
+}
+
+function openEvent(event: PangashEvent, setTab: (tab: Tab) => void, seek: (t: number) => void) {
+  seek(event.t);
+  if (event.type === "network") setTab("network");
+  if (event.type === "console" || event.type === "error") setTab("console");
+  if (event.type === "action" || event.type === "navigation" || event.type === "marker") setTab("actions");
+}
+
+function netBucket(event: NetworkEvent): NetFilter {
+  const type = event.resourceType;
+  const url = event.url.toLowerCase();
+  const mime = `${event.mimeType || ""} ${event.response?.body?.mimeType || ""}`.toLowerCase();
+  if (type === "websocket" || url.startsWith("ws:") || url.startsWith("wss:")) return "ws";
+  if (type === "font" || mime.includes("font") || /\.(woff2?|ttf|otf)(\?|$)/.test(url)) return "font";
+  if (type === "stylesheet" || mime.includes("text/css") || /\.css(\?|$)/.test(url)) return "css";
+  if (type === "script" || mime.includes("javascript") || /\.m?js(\?|$)/.test(url)) return "js";
+  if (type === "document" || mime.includes("text/html")) return "doc";
+  if (type === "image" || type === "media" || mime.startsWith("image/") || url.startsWith("data:image") || /favicon|\.(png|jpe?g|gif|webp|svg|ico|mp4|webm)(\?|$)/.test(url)) return "media";
+  if (type === "fetch" || type === "xhr" || event.method === "OPTIONS" || mime.includes("json")) return "fetch";
+  return "other";
+}
+
+function nameOf(url: string): string {
+  if (url.startsWith("data:image")) return "inline image";
   try {
     const parsed = new URL(url);
-    return parsed.pathname || url;
+    const leaf = parsed.pathname.split("/").filter(Boolean).at(-1);
+    return leaf || parsed.pathname || parsed.host;
   } catch {
     return url;
   }
 }
 
+function textOf(event: PangashEvent): string {
+  if (event.type === "console") return event.text;
+  if (event.type === "error") return event.message;
+  return event.type;
+}
+
+function rowTone(event: PangashEvent): string {
+  if (event.type === "error" || (event.type === "console" && event.level === "error")) return "bg-rose-50 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100";
+  if (event.type === "console" && event.level === "warn") return "bg-amber-50 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100";
+  if (event.type === "console" && (event.level === "info" || event.level === "debug")) return "bg-sky-50/60 dark:bg-sky-950/20";
+  return "";
+}
+
+function stepTone(text: string): string {
+  if (text.startsWith("Navigated")) return "bg-sky-50/80 dark:bg-sky-950/30";
+  if (text.startsWith("Typed")) return "bg-violet-50/80 dark:bg-violet-950/30";
+  if (text.startsWith("Flag")) return "bg-amber-50 dark:bg-amber-950/30";
+  return "";
+}
+
+function methodTone(method: string): string {
+  if (method === "GET") return "text-sky-700 dark:text-sky-300";
+  if (method === "POST") return "text-emerald-700 dark:text-emerald-300";
+  if (method === "OPTIONS") return "text-zinc-500";
+  return "text-violet-700 dark:text-violet-300";
+}
+
+function statusTone(event: NetworkEvent): string {
+  if (event.phase === "failed" || (event.status ?? 0) >= 500) return "text-rose-600";
+  if ((event.status ?? 0) >= 400) return "text-amber-600";
+  if ((event.status ?? 0) >= 300) return "text-sky-600";
+  if ((event.status ?? 0) >= 200) return "text-emerald-600";
+  return "text-zinc-500";
+}
+
 function markerColor(event: PangashEvent): string {
-  if (event.type === "error" || (event.type === "console" && event.level === "error")) return "bg-red-600";
+  if (event.type === "error" || (event.type === "console" && event.level === "error")) return "bg-rose-600";
   if (event.type === "network" && (event.phase === "failed" || (event.status ?? 0) >= 400)) return "bg-orange-500";
-  if (event.type === "action") return "bg-blue-600";
+  if (event.type === "action") return "bg-violet-600";
+  if (event.type === "navigation") return "bg-sky-500";
+  if (event.type === "marker") return "bg-amber-400";
   return "bg-zinc-400";
 }
 

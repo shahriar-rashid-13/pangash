@@ -35,7 +35,10 @@ export function Popup() {
 
   return (
     <main style={{ width: 320, padding: 12, fontFamily: "sans-serif" }}>
-      <h1 style={{ fontSize: 16, margin: "0 0 8px" }}>Pangash</h1>
+      <h1 style={{ fontSize: 16, margin: "0 0 8px", display: "flex", alignItems: "center", gap: 8 }}>
+        <img src="/pangash-logo.png" alt="" width={28} height={28} />
+        Pangash
+      </h1>
       <p style={{ margin: "0 0 8px" }}>{label}</p>
       {status.error ? <p style={{ color: "#b91c1c" }}>{status.error}</p> : null}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

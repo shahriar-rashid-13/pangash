@@ -2,21 +2,21 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <p className="text-sm font-medium uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6 px-6 py-16">
+      <p className="flex items-center gap-2 text-sm font-medium uppercase tracking-[0.2em] text-teal-700 dark:text-teal-300">
+        <img src="/pangash-logo.png" alt="" className="h-10 w-10" />
         Pangash
       </p>
       <h1 className="text-4xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
         Local bug recordings
       </h1>
       <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-        The ingest API is on this host. Open the golden recording while fixture mode is on, or
-        create one through <code>POST /api/v1/recordings</code>.
+        Capture a tab or a sandbox browser, then replay console, network, and actions on one clock.
       </p>
       <div className="flex flex-wrap gap-3">
         <Link
           href="/sandbox"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          className="rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
         >
           Record in sandbox
         </Link>

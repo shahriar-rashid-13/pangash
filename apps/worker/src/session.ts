@@ -23,6 +23,18 @@ import { mintWsToken } from "./token";
 
 const require = createRequire(import.meta.url);
 
+const KEY_CODE: Record<string, number> = {
+  Backspace: 8,
+  Tab: 9,
+  Enter: 13,
+  Escape: 27,
+  Delete: 46,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+};
+
 export interface LiveSocket {
   bufferedAmount: number;
   send: (data: string | Buffer) => void;
@@ -252,11 +264,18 @@ export class SandboxSession {
       return;
     }
     if (message.type === "key") {
+      const shortcut = (message.modifiers ?? 0) & 7;
+      if (message.kind === "down" && message.text && !shortcut) {
+        await this.cdp.send("Input.insertText", { text: message.text });
+        return;
+      }
+      const code = KEY_CODE[message.key] ?? 0;
       await this.cdp.send("Input.dispatchKeyEvent", {
         type: message.kind === "down" ? "keyDown" : "keyUp",
         key: message.key,
         code: message.code,
-        text: message.text,
+        windowsVirtualKeyCode: code,
+        nativeVirtualKeyCode: code,
         modifiers: message.modifiers,
       });
       return;
