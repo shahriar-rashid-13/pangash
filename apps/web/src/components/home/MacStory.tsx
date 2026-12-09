@@ -38,23 +38,11 @@ export function MacStory() {
         <br />
         land in the replay
       </h2>
-      <div className="w-full max-w-3xl [perspective:1400px]">
-        <div className="origin-center" style={{ transform: "rotateX(8deg)" }}>
-          <div className="rounded-t-2xl bg-zinc-950 p-2 pb-0 shadow-2xl ring-1 ring-black/40">
-            <div className="relative aspect-[16/10] overflow-hidden rounded-t-lg bg-white">
-              <StoryScreen active={active} />
-            </div>
-          </div>
-          <div className="rounded-b-2xl bg-zinc-200 px-6 pb-4 pt-3 shadow-xl dark:bg-zinc-700">
-            <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-zinc-400/80 dark:bg-zinc-900" />
-            <div className="grid grid-cols-12 gap-1">
-              {Array.from({ length: 48 }, (_, index) => (
-                <span key={index} className="h-3 rounded-sm bg-zinc-800/80 dark:bg-zinc-950" />
-              ))}
-            </div>
-            <div className="mx-auto mt-3 h-10 w-40 rounded-lg bg-zinc-300 shadow-inner dark:bg-zinc-600" />
-          </div>
+      <div className="w-full max-w-3xl rounded-2xl bg-zinc-950 p-2 shadow-2xl ring-1 ring-black/40">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-lg bg-white">
+          <StoryScreen active={active} />
         </div>
+        <div className="mx-auto mt-2 h-1.5 w-16 rounded-full bg-zinc-700" />
       </div>
     </section>
   );
