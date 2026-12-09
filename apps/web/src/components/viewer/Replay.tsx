@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Comment, NetworkEvent, PangashEvent, Recording } from "@pangash/schema";
 import { AnnotationLayer } from "@/components/annotation";
 import { IntegrationsMenu } from "@/components/integrations/IntegrationsMenu";
@@ -129,6 +130,24 @@ export function Replay({ initial }: { initial: Recording }) {
     window.setTimeout(() => setNote(""), 1600);
   }
 
+  const unfinished = recording.status === "recording" && Date.now() - recording.startedAtEpochMs > 60_000;
+
+  async function finishRecording() {
+    const response = await fetch(`/api/v1/recordings/${recording.id}/finalize`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(editToken ? { "x-edit-token": editToken } : {}) },
+      body: JSON.stringify({
+        endedAtEpochMs: Date.now(),
+        durationMs: Math.max(recording.durationMs, events.at(-1)?.t ?? 0),
+      }),
+    });
+    if (!response.ok) {
+      setNote("Could not finish the recording. Open it from the Library or the extension link.");
+      return;
+    }
+    setRecording((await response.json()) as Recording);
+  }
+
   async function postComment() {
     if (!commentBody.trim() || !author.trim()) return;
     localStorage.setItem("pangash-author", author);
@@ -147,7 +166,9 @@ export function Replay({ initial }: { initial: Recording }) {
   }
 
   return (
-    <main className={`mx-auto grid w-full gap-4 px-4 py-4 ${wide ? "h-[calc(100dvh-3.5rem)] max-w-none overflow-hidden lg:grid-cols-[220px_minmax(0,1fr)]" : "max-w-[1440px] flex-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]"}`}>
+    <main
+      className={`mx-auto grid w-full flex-1 gap-5 px-6 py-5 transition-[grid-template-columns,max-width,height] duration-500 ease-in-out ${wide ? "min-h-0 max-w-none overflow-hidden lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]" : "max-w-6xl lg:grid-cols-[minmax(0,1.05fr)_minmax(380px,0.95fr)]"}`}
+    >
       <section className={`flex flex-col gap-3 ${wide ? "min-h-0 overflow-auto" : ""}`}>
         <header className="flex flex-wrap items-center gap-2">
           <h1 className="max-w-full truncate text-lg font-semibold tracking-tight">{recording.title || recording.page.url}</h1>
@@ -165,6 +186,14 @@ export function Replay({ initial }: { initial: Recording }) {
           <IntegrationsMenu />
           {note ? <span className="self-center text-xs text-teal-700 dark:text-teal-300">{note}</span> : null}
         </div>
+        {unfinished ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
+            <span>This recording was never finished, so the video may be missing.</span>
+            <button type="button" className="rounded-full bg-amber-600 px-3 py-1 text-xs font-medium text-white hover:bg-amber-700" onClick={() => void finishRecording()}>
+              Finish recording
+            </button>
+          </div>
+        ) : null}
         {segment ? (
           <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 shadow-sm dark:border-zinc-800">
             <video
@@ -216,19 +245,19 @@ export function Replay({ initial }: { initial: Recording }) {
         )}
       </section>
 
-      <section className={`flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${wide ? "min-h-0" : "min-h-[36rem]"}`}>
-        <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
+      <section className={`flex min-h-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-[height,max-height] duration-500 ease-in-out dark:border-zinc-800 dark:bg-zinc-900 ${wide ? "h-full" : "h-[calc(100dvh-7.5rem)] min-h-[28rem]"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800">
           <h2 className="text-sm font-semibold">DevTools</h2>
-          <span className="flex gap-1">
-            <button type="button" className={`rounded-full px-2 py-0.5 text-xs ${wide ? "bg-sky-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setWide((value) => !value)}>
+          <span className="flex shrink-0 flex-wrap gap-1.5">
+            <ReplayToolbarToggle active={wide} onClick={() => setWide((value) => !value)}>
               {wide ? "Split view" : "Widen"}
-            </button>
-            <button type="button" className={`rounded-full px-2 py-0.5 text-xs ${follow ? "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-100" : "text-zinc-500"}`} onClick={() => setFollow((value) => !value)}>
+            </ReplayToolbarToggle>
+            <ReplayToolbarToggle active={follow} onClick={() => setFollow((value) => !value)}>
               Follow {follow ? "on" : "off"}
-            </button>
+            </ReplayToolbarToggle>
           </span>
         </div>
-        <div className="flex flex-wrap gap-1 border-b border-zinc-100 px-2 py-2 dark:border-zinc-800">
+        <div className="flex flex-wrap gap-1 border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
           {(["info", "console", "network", "actions", "comments"] as Tab[]).map((name) => (
             <button
               key={name}
@@ -241,10 +270,10 @@ export function Replay({ initial }: { initial: Recording }) {
             </button>
           ))}
         </div>
-        <div className={wide ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-auto"}>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {tab === "info" ? <Info recording={recording} /> : null}
           {tab === "console" ? (
-            <ul>
+            <ul className="min-h-0 flex-1 overflow-auto">
               {consoleEvents
                 .filter((event) => !needle || textOf(event).toLowerCase().includes(needle))
                 .map((event) => (
@@ -258,45 +287,55 @@ export function Replay({ initial }: { initial: Recording }) {
             </ul>
           ) : null}
           {tab === "network" ? (
-            <div className={wide ? "grid h-full min-h-0 lg:grid-cols-[minmax(240px,0.7fr)_minmax(360px,1.3fr)]" : ""}>
-            <div className={wide ? "min-h-0 overflow-auto" : "min-w-0"}>
-              <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 border-b border-zinc-100 bg-white/95 px-2 py-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter" className="mr-1 w-28 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
-                {NET_FILTERS.map((filter) => (
-                  <button key={filter.id} type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${netFilter === filter.id ? "bg-sky-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setNetFilter((current) => current === filter.id && filter.id !== "all" ? "all" : filter.id)}>
-                    {filter.label} {bucketCount(filter.id)}
+            <div className={`flex min-h-0 flex-1 flex-col overflow-hidden transition-[grid-template-columns] duration-500 ease-in-out ${wide ? "lg:grid lg:grid-cols-[minmax(280px,0.9fr)_minmax(320px,1.1fr)] lg:grid-rows-1" : ""}`}>
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <div className="flex flex-wrap items-center gap-1 border-b border-zinc-100 px-2 py-2 dark:border-zinc-800">
+                  <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter" className="mr-1 w-28 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-950" />
+                  {NET_FILTERS.map((filter) => (
+                    <button key={filter.id} type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${netFilter === filter.id ? "bg-sky-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setNetFilter((current) => current === filter.id && filter.id !== "all" ? "all" : filter.id)}>
+                      {filter.label} {bucketCount(filter.id)}
+                    </button>
+                  ))}
+                  <button type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${errorsOnly ? "bg-rose-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setErrorsOnly((value) => !value)}>
+                    Errors
                   </button>
-                ))}
-                <button type="button" className={`rounded-full px-2 py-0.5 text-[11px] ${errorsOnly ? "bg-rose-600 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"}`} onClick={() => setErrorsOnly((value) => !value)}>
-                  Errors
-                </button>
-              </div>
-              <div className="grid grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_4.5rem] gap-2 px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                <span>Method</span><span>Status</span><span>Name</span><span>Time</span><span>Waterfall</span>
-              </div>
-              {visibleNetwork.map((event) => (
-                <div key={event.seq} className={active?.seq === event.seq && follow ? "bg-teal-50 dark:bg-teal-950/40" : ""}>
-                  <button type="button" className="grid w-full grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_4.5rem] items-center gap-2 px-3 py-1.5 text-left text-xs" onClick={() => { setSelected(event.seq); seek(event.t); }}>
-                    <span className={`font-semibold ${methodTone(event.method)}`}>{event.method}</span>
-                    <span className={`font-mono ${statusTone(event)}`}>{event.status ?? event.phase}</span>
-                    <span className="truncate" title={event.url}>{nameOf(event.url)}</span>
-                    <span className="font-mono text-zinc-500">{event.timing.durationMs ?? ""}</span>
-                    <Waterfall timing={event.timing} max={maxDuration} />
-                  </button>
-                  {!wide && selected === event.seq ? <NetworkDetail event={event} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} fill={false} /> : null}
                 </div>
-              ))}
-              {visibleNetwork.length === 0 ? <p className="px-3 py-4 text-xs text-zinc-500">No {netFilter === "all" ? "" : `${netFilter} `}requests match. Click the active chip to show all {network.length}.</p> : null}
-            </div>
-            {wide ? (
-              <div className="flex min-h-0 flex-col overflow-hidden border-t border-zinc-100 lg:border-t-0 lg:border-l dark:border-zinc-800">
-                {selectedEvent ? <NetworkDetail event={selectedEvent} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} fill /> : <p className="p-3 text-xs text-zinc-500">Select a request.</p>}
+                <div className="min-h-0 flex-1 overflow-auto">
+                  <div className="grid grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_5.5rem] gap-2 px-3 py-1 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
+                    <span>Method</span><span>Status</span><span>Name</span><span>Time</span><span>Waterfall</span>
+                  </div>
+                  {visibleNetwork.map((event) => (
+                    <Fragment key={event.seq}>
+                    <button
+                      type="button"
+                      className={`grid w-full grid-cols-[3.2rem_2.6rem_minmax(0,1fr)_3.2rem_5.5rem] items-center gap-2 px-3 py-1.5 text-left text-xs ${selected === event.seq ? "bg-zinc-100 dark:bg-zinc-800" : ""} ${active?.seq === event.seq && follow ? "bg-teal-50 dark:bg-teal-950/40" : ""}`}
+                      onClick={() => { setSelected(event.seq); seek(event.t); }}
+                    >
+                      <span className={`font-semibold ${methodTone(event.method)}`}>{event.method}</span>
+                      <span className={`font-mono ${statusTone(event)}`}>{event.status ?? event.phase}</span>
+                      <span className="truncate" title={event.url}>{nameOf(event.url)}</span>
+                      <span className="font-mono text-zinc-500">{event.timing.durationMs ?? ""}</span>
+                      <Waterfall event={event} max={maxDuration} />
+                    </button>
+                    {!wide && selected === event.seq && selectedEvent ? (
+                      <div className="pg-fade-up border-b border-zinc-100 bg-zinc-50/60 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/40">
+                        <NetworkDetail event={event} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} compact />
+                      </div>
+                    ) : null}
+                  </Fragment>
+                ))}
+                  {visibleNetwork.length === 0 ? <p className="px-3 py-4 text-xs text-zinc-500">No {netFilter === "all" ? "" : `${netFilter} `}requests match. Click the active chip to show all {network.length}.</p> : null}
+                </div>
               </div>
-            ) : null}
+              {wide ? (
+                <div className="pg-fade-up flex min-h-[16rem] flex-1 flex-col overflow-hidden border-t border-zinc-100 lg:min-h-0 lg:border-l lg:border-t-0 dark:border-zinc-800">
+                  {selectedEvent ? <NetworkDetail event={selectedEvent} raw={rawJson} onRaw={setRawJson} onCopy={(text) => void copy(text)} /> : <p className="p-3 text-xs text-zinc-500">Select a request. Its headers and body scroll here, separate from the list.</p>}
+                </div>
+              ) : null}
             </div>
           ) : null}
           {tab === "actions" ? (
-            <div>
+            <div className="min-h-0 flex-1 overflow-auto">
               <div className="flex justify-end px-3 py-2">
                 <button type="button" className="rounded-full border border-zinc-200 px-2 py-1 text-xs dark:border-zinc-700" onClick={() => void copy(stepsMarkdown(steps))}>
                   Copy steps
@@ -315,7 +354,7 @@ export function Replay({ initial }: { initial: Recording }) {
             </div>
           ) : null}
           {tab === "comments" ? (
-            <div className="p-3">
+            <div className="min-h-0 flex-1 overflow-auto p-3">
               <CommentBox comments={comments} author={author} body={commentBody} t={t} editToken={editToken} onAuthor={setAuthor} onBody={setCommentBody} onSeek={seek} onPost={() => void postComment()} />
             </div>
           ) : null}
@@ -337,7 +376,7 @@ function Info({ recording }: { recording: Recording }) {
     ["Id", recording.id],
   ];
   return (
-    <dl className="divide-y divide-zinc-100 dark:divide-zinc-800">
+    <dl className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-auto dark:divide-zinc-800">
       {rows.map(([label, value]) => (
         <div key={label} className="grid grid-cols-[7rem_1fr] gap-3 px-3 py-2 text-sm">
           <dt className="text-zinc-500">{label}</dt>
@@ -390,14 +429,14 @@ function CommentBox({
   );
 }
 
-function NetworkDetail({ event, raw, onRaw, onCopy, fill }: { event: NetworkEvent; raw: boolean; onRaw: (value: boolean) => void; onCopy: (text: string) => void; fill: boolean }) {
+function NetworkDetail({ event, raw, onRaw, onCopy, compact = false }: { event: NetworkEvent; raw: boolean; onRaw: (value: boolean) => void; onCopy: (text: string) => void; compact?: boolean }) {
   const [part, setPart] = useState<"headers" | "request" | "response">("response");
   const responseText = event.response?.body?.text || "";
   const requestText = event.request.body?.text || "";
   const responseJson = parseJson(responseText);
   const requestJson = parseJson(requestText);
   return (
-    <div className={fill ? "flex h-full min-h-0 flex-col p-2 text-xs" : "p-2 text-xs"}>
+    <div className={compact ? "text-xs" : "flex h-full min-h-0 flex-col p-2 text-xs"}>
       <p className="break-all text-zinc-700 dark:text-zinc-200">{event.url}</p>
       <p className="mt-1 text-zinc-500">{event.method} {event.status ?? event.phase} · {event.resourceType} · {event.mimeType || event.response?.body?.mimeType || "no mime"}</p>
       {event.redactions?.length ? <p className="mt-1 text-rose-700 dark:text-rose-300">redacted: {event.redactions.join(", ")}</p> : null}
@@ -415,13 +454,13 @@ function NetworkDetail({ event, raw, onRaw, onCopy, fill }: { event: NetworkEven
         </button>
       </div>
       {part === "headers" ? (
-        <div className={`mt-2 space-y-2 ${fill ? "min-h-0 flex-1 overflow-auto" : ""}`}>
+        <div className={`mt-2 space-y-2 overflow-auto ${compact ? "max-h-72" : "min-h-0 flex-1"}`}>
           <HeaderList title="Response headers" headers={event.response?.headers} />
           <HeaderList title="Request headers" headers={event.request.headers} />
         </div>
       ) : null}
-      {part === "request" ? <BodyView text={requestText} json={requestJson} raw={raw} omitted={event.request.body?.omittedReason} fill={fill} /> : null}
-      {part === "response" ? <BodyView text={responseText} json={responseJson} raw={raw} omitted={event.response?.body?.omittedReason} fill={fill} /> : null}
+      {part === "request" ? <BodyView text={requestText} json={requestJson} raw={raw} omitted={event.request.body?.omittedReason} compact={compact} /> : null}
+      {part === "response" ? <BodyView text={responseText} json={responseJson} raw={raw} omitted={event.response?.body?.omittedReason} compact={compact} /> : null}
     </div>
   );
 }
@@ -444,8 +483,8 @@ function HeaderList({ title, headers }: { title: string; headers?: Record<string
   );
 }
 
-function BodyView({ text, json, raw, omitted, fill }: { text: string; json: unknown; raw: boolean; omitted?: string; fill: boolean }) {
-  const box = fill ? "mt-2 min-h-0 flex-1 overflow-auto" : "mt-2 max-h-[32rem] overflow-auto";
+function BodyView({ text, json, raw, omitted, compact = false }: { text: string; json: unknown; raw: boolean; omitted?: string; compact?: boolean }) {
+  const box = compact ? "mt-2 max-h-72 overflow-auto" : "mt-2 min-h-0 flex-1 overflow-auto";
   if (!text) return <p className="mt-2 text-zinc-500">{omitted ? `Body omitted (${omitted}).` : "No inline body."}</p>;
   if (raw || json === undefined) {
     return <pre className={`${box} whitespace-pre-wrap rounded-lg bg-zinc-50 p-2 dark:bg-zinc-950`}>{json === undefined ? text : JSON.stringify(json, null, 2)}</pre>;
@@ -499,26 +538,179 @@ function parseJson(text: string): unknown | undefined {
   }
 }
 
-function Waterfall({ timing, max }: { timing: NetworkEvent["timing"]; max: number }) {
-  const parts = [
-    ["bg-zinc-300", timing.queuedMs],
-    ["bg-sky-400", timing.dnsMs],
-    ["bg-amber-400", timing.connectMs],
-    ["bg-violet-400", timing.tlsMs],
-    ["bg-emerald-400", timing.sendMs],
-    ["bg-orange-400", timing.waitMs],
-    ["bg-teal-500", timing.receiveMs],
-  ] as const;
-  const known = parts.reduce((sum, part) => sum + (part[1] ?? 0), 0);
-  const duration = timing.durationMs ?? known;
+const WATERFALL_PHASES = [
+  { key: "queuedMs", label: "Queued", hint: "Waiting in the browser", color: "bg-zinc-300" },
+  { key: "dnsMs", label: "DNS", hint: "Looking up the host", color: "bg-sky-400" },
+  { key: "connectMs", label: "Connect", hint: "Opening the connection", color: "bg-amber-400" },
+  { key: "tlsMs", label: "TLS", hint: "HTTPS handshake", color: "bg-violet-400" },
+  { key: "sendMs", label: "Send", hint: "Sending the request", color: "bg-emerald-400" },
+  { key: "waitMs", label: "Wait", hint: "Waiting for the first byte", color: "bg-orange-400" },
+  { key: "receiveMs", label: "Receive", hint: "Downloading the body", color: "bg-teal-500" },
+] as const;
+
+const TIP_WIDTH = 320;
+const TIP_CLOSE_DELAY_MS = 180;
+
+function Waterfall({ event, max }: { event: NetworkEvent; max: number }) {
+  const timing = event.timing;
+  const barRef = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const [anchor, setAnchor] = useState<{ left: number; top: number; above: boolean } | null>(null);
+  const [expanded, setExpanded] = useState(false);
+
+  const phases = WATERFALL_PHASES.map((phase) => ({ ...phase, ms: timing[phase.key] ?? 0 }));
+  const known = phases.reduce((sum, phase) => sum + phase.ms, 0);
+  const total = timing.durationMs ?? known;
+
+  function cancelClose() {
+    if (closeTimer.current !== undefined) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = undefined;
+    }
+  }
+
+  function open() {
+    cancelClose();
+    const box = barRef.current?.getBoundingClientRect();
+    if (!box) return;
+    // Open above the bar unless there is not enough room, then open below.
+    const above = box.top > 360;
+    setAnchor({
+      left: Math.max(8, Math.min(box.left, window.innerWidth - TIP_WIDTH - 8)),
+      top: above ? box.top - 6 : box.bottom + 6,
+      above,
+    });
+  }
+
+  function scheduleClose() {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => {
+      setAnchor(null);
+      setExpanded(false);
+    }, TIP_CLOSE_DELAY_MS);
+  }
+
+  useEffect(() => {
+    if (!anchor) return;
+    const close = () => {
+      setAnchor(null);
+      setExpanded(false);
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [anchor]);
+
+  useEffect(() => cancelClose, []);
+
   return (
-    <span className="flex h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
-      {known > 0
-        ? parts.map(([color, value]) =>
-            value ? <span key={color} className={color} style={{ width: `${(value / max) * 100}%` }} /> : null,
+    <span ref={barRef} className="relative block h-2" onMouseEnter={open} onMouseLeave={scheduleClose}>
+      <span className="flex h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+        {known > 0
+          ? phases.map((phase) =>
+              phase.ms ? <span key={phase.key} className={phase.color} style={{ width: `${(phase.ms / max) * 100}%` }} /> : null,
+            )
+          : <span className="bg-teal-500" style={{ width: `${(total / max) * 100}%` }} />}
+      </span>
+      {anchor
+        ? createPortal(
+            <div
+              role="tooltip"
+              className="pg-fade-up fixed z-50 rounded-xl border border-zinc-200 bg-white p-3 text-xs text-zinc-800 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+              style={{ left: anchor.left, top: anchor.top, width: TIP_WIDTH, transform: anchor.above ? "translateY(-100%)" : undefined }}
+              onMouseEnter={cancelClose}
+              onMouseLeave={scheduleClose}
+              onClick={(click) => click.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold">{event.method} {nameOf(event.url)}</p>
+                  <p className="truncate text-[11px] text-zinc-500" title={event.url}>{event.url}</p>
+                </div>
+                <span className="shrink-0 font-mono">{event.status ?? event.phase}</span>
+              </div>
+
+              <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+                {known > 0
+                  ? phases.map((phase) =>
+                      phase.ms ? <span key={phase.key} className={phase.color} style={{ width: `${(phase.ms / known) * 100}%` }} /> : null,
+                    )
+                  : <span className="w-full bg-teal-500" />}
+              </div>
+
+              <table className="mt-2 w-full">
+                <tbody>
+                  {phases.map((phase) => (
+                    <tr key={phase.key} className="align-middle">
+                      <td className="w-4 py-0.5"><span className={`block h-2.5 w-2.5 rounded-sm ${phase.color}`} /></td>
+                      <td className="py-0.5 font-medium">{phase.label}</td>
+                      <td className="py-0.5 text-zinc-500">{phase.hint}</td>
+                      <td className="py-0.5 text-right font-mono">{known > 0 ? `${phase.ms} ms` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {known === 0 ? <p className="mt-1 text-[11px] text-zinc-500">Chrome reported only the total time for this request.</p> : null}
+
+              <div className="mt-2 flex items-center justify-between border-t border-zinc-100 pt-2 dark:border-zinc-800">
+                <span className="text-zinc-500">Total</span>
+                <span className="font-mono font-semibold">{total} ms · starts at {formatClock(event.t)}</span>
+              </div>
+
+              <button
+                type="button"
+                className="mt-2 text-[11px] font-medium text-sky-700 hover:underline dark:text-sky-300"
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? "Hide details" : "Show more details"}
+              </button>
+              {expanded ? (
+                <dl className="pg-fade-up mt-2 grid grid-cols-[7rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-[11px]">
+                  <dt className="text-zinc-500">Protocol</dt><dd>{event.protocol ?? "unknown"}</dd>
+                  <dt className="text-zinc-500">Resource</dt><dd>{event.resourceType}</dd>
+                  <dt className="text-zinc-500">MIME</dt><dd className="break-all">{event.mimeType || event.response?.body?.mimeType || "none"}</dd>
+                  <dt className="text-zinc-500">Transfer size</dt><dd>{event.transferSizeBytes !== undefined ? `${event.transferSizeBytes} bytes` : "unknown"}</dd>
+                  <dt className="text-zinc-500">From cache</dt><dd>{event.fromCache ? "yes" : "no"}</dd>
+                  <dt className="text-zinc-500">Initiator</dt><dd>{event.initiator?.type ?? "unknown"}{event.initiator?.url ? ` · ${event.initiator.url}` : ""}</dd>
+                  {event.failure ? (
+                    <>
+                      <dt className="text-rose-600">Failure</dt><dd className="text-rose-700 dark:text-rose-300">{event.failure.errorText}</dd>
+                    </>
+                  ) : null}
+                </dl>
+              ) : null}
+            </div>,
+            document.body,
           )
-        : <span className="bg-teal-500" style={{ width: `${(duration / max) * 100}%` }} />}
+        : null}
     </span>
+  );
+}
+
+function ReplayToolbarToggle({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium transition-colors ${
+        active
+          ? "border-teal-600 bg-teal-600 text-white shadow-sm dark:border-teal-500 dark:bg-teal-600"
+          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-600"
+      }`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 
