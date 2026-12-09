@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "goldenSandbox0000000001",
+  "kind": "video",
+  "source": "sandbox",
+  "status": "ready",
+  "title": "Place order does nothing on checkout",
+  "createdAt": "2026-12-02T06:00:45.000Z",
+  "startedAtEpochMs": 1796191200000,
+  "endedAtEpochMs": 1796191242000,
+  "durationMs": 42000,
+  "page": {
+    "url": "https://demo-shop.example.com/cart",
+    "title": "Cart · Demo Shop"
+  },
+  "device": {
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+    "browser": {
+      "name": "Chrome",
+      "version": "156.0"
+    },
+    "os": {
+      "name": "Linux"
+    },
+    "viewport": {
+      "width": 1280,
+      "height": 720,
+      "dpr": 1
+    },
+    "language": "en-US",
+    "timezone": "UTC",
+    "colorScheme": "light",
+    "geo": {
+      "country": "BD"
+    }
+  },
+  "sandbox": {
+    "targetUrl": "https://demo-shop.example.com/cart",
+    "image": "pangash-worker:fixture",
+    "region": "local-docker",
+    "limits": {
+      "memoryMb": 2048,
+      "cpus": 2,
+      "maxDurationSec": 300
+    },
+    "egressPolicy": "public-only",
+    "agentControlled": false
+  },
+  "video": {
+    "segments": [
+      {
+        "id": "seg0",
+        "index": 0,
+        "mimeType": "video/mp4",
+        "asset": {
+          "key": "fixtures/golden.mp4"
+        },
+        "startOffsetMs": 0,
+        "durationMs": 42000,
+        "width": 1280,
+        "height": 720,
+        "fps": 15,
+        "hasAudio": false,
+        "sizeBytes": 0
+      }
+    ]
+  },
+  "screenshots": [],
+  "counts": {
+    "console": 4,
+    "consoleErrors": 2,
+    "errors": 1,
+    "network": 6,
+    "networkFailed": 4,
+    "actions": 6,
+    "navigations": 2
+  },
+  "metadata": {
+    "appVersion": "2026.12.1",
+    "featureFlags": {
+      "newCheckout": true
+    },
+    "userId": "u_demo"
+  },
+  "commentCount": 0
+}
