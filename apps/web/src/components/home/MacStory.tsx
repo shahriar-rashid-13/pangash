@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MacbookScroll } from "@/components/ui/macbook-scroll";
+import { useEffect, useRef, useState } from "react";
 
 const EASE = "cubic-bezier(0.22,1,0.36,1)";
 
@@ -16,22 +15,48 @@ const NET = [
   ["POST", "500", "order", "bg-orange-500", "w-10"],
 ] as const;
 
-/** The MacBook opens as you scroll. Once it is open, the screen plays the user's recording flow. */
+/** One laptop. The lid and the keyboard share one transform, so scroll never pulls them apart. */
 export function MacStory() {
+  const scene = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    const node = scene.current;
+    if (!node) return;
+    const seen = new IntersectionObserver(
+      (entries) => setActive(entries.some((entry) => entry.isIntersecting)),
+      { threshold: 0.35 },
+    );
+    seen.observe(node);
+    return () => seen.disconnect();
+  }, []);
+
   return (
-    <div className="w-full overflow-hidden">
-      <MacbookScroll
-        title={
-          <span>
-            Record the tab, press Stop,
-            <br />
-            land in the replay
-          </span>
-        }
-        showGradient={false}
-        screen={(open) => <StoryScreen active={open} />}
-      />
-    </div>
+    <section ref={scene} className="flex flex-col items-center gap-8">
+      <h2 className="max-w-[680px] text-center text-3xl font-semibold tracking-tight">
+        Record the tab, press Stop,
+        <br />
+        land in the replay
+      </h2>
+      <div className="w-full max-w-3xl [perspective:1400px]">
+        <div className="origin-center" style={{ transform: "rotateX(8deg)" }}>
+          <div className="rounded-t-2xl bg-zinc-950 p-2 pb-0 shadow-2xl ring-1 ring-black/40">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-t-lg bg-white">
+              <StoryScreen active={active} />
+            </div>
+          </div>
+          <div className="rounded-b-2xl bg-zinc-200 px-6 pb-4 pt-3 shadow-xl dark:bg-zinc-700">
+            <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-zinc-400/80 dark:bg-zinc-900" />
+            <div className="grid grid-cols-12 gap-1">
+              {Array.from({ length: 48 }, (_, index) => (
+                <span key={index} className="h-3 rounded-sm bg-zinc-800/80 dark:bg-zinc-950" />
+              ))}
+            </div>
+            <div className="mx-auto mt-3 h-10 w-40 rounded-lg bg-zinc-300 shadow-inner dark:bg-zinc-600" />
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
