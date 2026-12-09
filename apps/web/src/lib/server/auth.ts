@@ -59,9 +59,21 @@ export function readCookie(header: string | null, name: string): string | undefi
   return undefined;
 }
 
+export function mcpAuthorized(req: Request, env: AppEnv): boolean {
+  const token = bearerToken(req);
+  return Boolean(token && env.mcpToken && safeEqual(token, env.mcpToken));
+}
+
+export function assertMcp(req: Request, env: AppEnv): void {
+  if (!mcpAuthorized(req, env)) {
+    throw new HttpError(401, "unauthorized", "MCP token required");
+  }
+}
+
 export function libraryUnlocked(req: Request, env: AppEnv): boolean {
   const token = bearerToken(req);
   if (token && env.ingestKey && safeEqual(token, env.ingestKey)) return true;
+  if (mcpAuthorized(req, env)) return true;
   return libraryCookieValid(readCookie(req.headers.get("cookie"), LIBRARY_COOKIE), env.blobSigningSecret);
 }
 

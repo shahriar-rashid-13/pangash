@@ -1,13 +1,13 @@
 {
   "name": "@pangash/mcp",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Pangash MCP server — read-only session evidence tools for Cursor",
+  "description": "Pangash MCP server — read-only recording evidence tools for Cursor",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "pangash-mcp": "./dist/index.js"
+    "pangash-mcp": "./dist/bin.js"
   },
   "exports": {
     ".": {
@@ -17,9 +17,10 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/index.js",
-    "dev": "tsx src/index.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "start": "node dist/bin.js",
+    "dev": "tsx src/bin.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "engines": {
     "node": ">=20"
@@ -31,6 +32,7 @@
   "devDependencies": {
     "@types/node": "^20",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.4"
   }
 }

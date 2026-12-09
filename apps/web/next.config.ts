@@ -39,7 +39,7 @@ loadRootEnv();
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1", "localhost"],
-  transpilePackages: ["@pangash/schema", "@pangash/db", "@pangash/storage"],
+  transpilePackages: ["@pangash/schema", "@pangash/db", "@pangash/storage", "@pangash/mcp"],
   turbopack: {
     rules: {
       "*.css": {
@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
     "@neondatabase/serverless",
     "@aws-sdk/client-s3",
     "@aws-sdk/s3-request-presigner",
+    "@modelcontextprotocol/sdk",
   ],
 };
 

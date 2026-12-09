@@ -1,62 +1,46 @@
-# `@pangash/mcp`
+# @pangash/mcp
 
-Read-only Cursor MCP server for Pangash session evidence.
+Read-only MCP tools so Cursor (or any MCP client) can inspect Pangash recordings by id or `/r/{id}` link.
 
 ## Tools
 
-| Tool | Purpose |
-| --- | --- |
-| `list_sessions` | List sessions + artifact counts |
-| `get_console_logs` | Console artifacts for a session |
-| `get_network_log` | Network artifacts (Authorization/cookies redacted upstream) |
-| `get_dom_snapshot` | DOM snapshot index metadata |
-| `get_screenshots` | Screenshot metadata + local API URLs |
-| `get_session_summary` | Compact summary: errors + failed requests first |
+`get_recording`, `get_console_logs`, `get_network_requests`, `get_network_request_body`, `get_user_events`, `get_events`, `get_metadata`, `get_screenshots`, `get_frames` (not available yet), `list_recordings` (needs token).
 
-No host filesystem tools. No browser control (navigate/click/type) — capture-only.
+## Build
 
-## Prerequisites
-
-1. Pangash web API running (`npm run dev` → `http://127.0.0.1:3847`)
-2. At least one captured session with artifacts
-
-## Build & run
-
-```bash
-npm install
+```powershell
 npm run mcp:build
-# stdio server (Cursor launches this):
-node packages/mcp/dist/index.js
 ```
 
-Env:
+## Cursor (Windows)
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PANGASH_API_BASE` | `http://127.0.0.1:3847` | Pangash web API origin |
-
-## Cursor config
-
-Copy from [`docs/mcp.json`](../../docs/mcp.json) into your Cursor MCP settings (paths relative to repo root):
+Project file: [docs/mcp.json](../../docs/mcp.json) or `%USERPROFILE%\.cursor\mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "pangash": {
       "command": "node",
-      "args": ["packages/mcp/dist/index.js"],
+      "args": ["C:/Users/Alif/Documents/pangash/packages/mcp/dist/bin.js"],
       "env": {
-        "PANGASH_API_BASE": "http://127.0.0.1:3847"
+        "PANGASH_URL": "http://localhost:3847",
+        "PANGASH_TOKEN": "<MCP_TOKEN from .env>"
+      }
+    },
+    "pangash-http": {
+      "url": "http://localhost:3847/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <MCP_TOKEN from .env>"
       }
     }
   }
 }
 ```
 
-On Windows, prefer absolute paths for `args[0]` if Cursor cwd is not the repo root.
+Use forward slashes in `args`. Restart Cursor / toggle MCP after editing.
 
-## Example agent question
+## Demo prompt
 
-> Why did session `<id>` fail? Use Pangash MCP only.
+> Here is a Pangash recording: http://localhost:3847/r/goldenSandbox0000000001 — find why Place order does nothing and propose a fix.
 
-Expected: agent calls `get_session_summary` then cites console errors / failed requests from that session.
+With fixture mode (`npm run dev:fixture`) the golden recording answers that story without Docker.

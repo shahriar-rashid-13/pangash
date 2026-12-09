@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@pangash/db": "*",
+    "@pangash/mcp": "*",
     "@pangash/schema": "*",
     "@pangash/storage": "*",
     "next": "16.4.6",

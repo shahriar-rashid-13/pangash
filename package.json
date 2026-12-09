@@ -10,6 +10,10 @@
   "scripts": {
     "dev": "npm run dev -w @pangash/web",
     "dev:fixture": "npm run dev:fixture -w @pangash/web",
+    "dev:demo": "npm run dev -w @pangash/demo-shop",
+    "dev:all": "node scripts/dev-all.mjs",
+    "status": "node scripts/status.mjs",
+    "gen:secrets": "node scripts/gen-secrets.mjs",
     "build": "npm run build -w @pangash/web",
     "start": "npm run start -w @pangash/web",
     "typecheck": "npm run typecheck --workspaces --if-present",

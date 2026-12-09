@@ -15,6 +15,7 @@ import { createRecordingService, takeWithinCap } from "./service";
 const secret = "test-secret-test-secret";
 const env: AppEnv = {
   ingestKey: "ingest-key-ingest-key",
+  mcpToken: "mcp-token-mcp-token",
   publicWebUrl: "http://localhost:3847",
   teamPassphrase: "pangash",
   blobSigningSecret: secret,

@@ -2,9 +2,16 @@
   "mcpServers": {
     "pangash": {
       "command": "node",
-      "args": ["packages/mcp/dist/index.js"],
+      "args": ["C:/Users/Alif/Documents/pangash/packages/mcp/dist/bin.js"],
       "env": {
-        "PANGASH_API_BASE": "http://127.0.0.1:3847"
+        "PANGASH_URL": "http://localhost:3847",
+        "PANGASH_TOKEN": "<MCP_TOKEN from .env>"
+      }
+    },
+    "pangash-http": {
+      "url": "http://localhost:3847/api/mcp",
+      "headers": {
+        "Authorization": "Bearer <MCP_TOKEN from .env>"
       }
     }
   }
