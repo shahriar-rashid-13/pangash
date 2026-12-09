@@ -30,6 +30,23 @@ export interface IngestClient {
   finalize(recordingId: string, body: FinalizeRecordingRequest): Promise<Recording>;
 }
 
+/** Error from the ingest API. `status` lets callers skip retries for permanent (4xx) failures. */
+export class IngestHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "IngestHttpError";
+  }
+}
+
+/** 4xx means the request itself is wrong, so retrying cannot help. 408 and 429 are transient. */
+export function isPermanentIngestError(error: unknown): boolean {
+  if (!(error instanceof IngestHttpError)) return false;
+  return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+}
+
 export function resolveSignedUrl(baseUrl: string, url: string): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;
   return new URL(url, baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`).toString();
@@ -50,7 +67,7 @@ export function createIngestClient(options: IngestClientOptions): IngestClient {
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error(`Ingest ${path} failed (${response.status}) ${detail.slice(0, 300)}`);
+      throw new IngestHttpError(`Ingest ${path} failed (${response.status}) ${detail.slice(0, 300)}`, response.status);
     }
     return (await response.json()) as T;
   }
@@ -76,7 +93,7 @@ export function createIngestClient(options: IngestClientOptions): IngestClient {
       const response = await fetchImpl(target, init);
       if (!response.ok) {
         const detail = await response.text().catch(() => "");
-        throw new Error(`Signed upload failed (${response.status}) ${detail.slice(0, 300)}`);
+        throw new IngestHttpError(`Signed upload failed (${response.status}) ${detail.slice(0, 300)}`, response.status);
       }
     },
     completeAsset(recordingId, assetId, body) {

@@ -2,7 +2,7 @@ import { createClockAnchor, LIMITS, redactEvent, SENSITIVE_FIELD_PATTERNS } from
 import { describe, expect, it } from "vitest";
 import { networkEventEpochMs, networkStartEpochMs } from "./clock";
 import { createCdpNormalizer } from "./cdp/normalizer";
-import { resolveSignedUrl } from "./ingest";
+import { IngestHttpError, resolveSignedUrl } from "./ingest";
 import { SENSITIVE_SOURCE } from "./page/action-recorder";
 import { createEventSink } from "./sink";
 import type { CdpTransport, EventDraft, EventSink, PangashEvent } from "@pangash/schema";
@@ -266,6 +266,42 @@ describe("event sink", () => {
     const network = posted[0]?.[1];
     if (network?.type === "network") expect(network.response?.body?.text).toBeUndefined();
     expect(assets).toEqual(["body"]);
+  });
+
+  it("drops a batch the server rejects (4xx) instead of retrying it forever", async () => {
+    const posted: PangashEvent[][] = [];
+    const errors: unknown[] = [];
+    let attempts = 0;
+    const ingest = {
+      async postEvents(_id: string, batch: { events: PangashEvent[] }) {
+        attempts += 1;
+        if (attempts === 1) throw new IngestHttpError("Ingest failed (400)", 400);
+        posted.push(batch.events);
+        return { accepted: batch.events.length, duplicate: false };
+      },
+      async initAsset(): Promise<never> {
+        throw new Error("not used");
+      },
+      async uploadToSignedUrl() {},
+      async completeAsset(): Promise<never> {
+        throw new Error("not used");
+      },
+    };
+    const sink = createEventSink({
+      ingest,
+      clock: createClockAnchor(T0),
+      recordingId: "rec1",
+      flushIntervalMs: 0,
+      onError: (error) => errors.push(error),
+    });
+    sink.emit({ type: "marker", t: 1, label: "bad", actor: "user" });
+    await sink.flush();
+    sink.emit({ type: "marker", t: 2, label: "good", actor: "user" });
+    await sink.flush();
+    expect(attempts).toBe(2);
+    expect(errors).toHaveLength(1);
+    expect(posted).toHaveLength(1);
+    expect(posted[0]?.[0]).toMatchObject({ type: "marker", label: "good" });
   });
 });
 

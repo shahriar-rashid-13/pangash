@@ -1,3 +1,13 @@
+export function isHttpUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const protocol = new URL(url).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function recordableReason(url: string, webUrl: string): string | null {
   let parsed: URL;
   try {

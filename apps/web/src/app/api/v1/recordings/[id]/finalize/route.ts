@@ -1,4 +1,4 @@
-import { assertIngest } from "@/lib/server/auth";
+import { assertEdit } from "@/lib/server/auth";
 import { preflight } from "@/lib/server/cors";
 import { getContext } from "@/lib/server/context";
 import { fixtureMode, readEnv } from "@/lib/server/env";
@@ -20,7 +20,8 @@ export function POST(req: Request, ctx: Ctx) {
     }
     const { id } = await ctx.params;
     const { service } = await getContext();
-    assertIngest(req, readEnv());
+    // Ingest key (extension/sandbox), edit token (owner link) or unlocked library can finish a recording.
+    assertEdit(req, readEnv(), await service.editTokenHash(id));
     return json(req, 200, await service.finalize(id, await req.json()));
   });
 }

@@ -26,6 +26,8 @@ export function assertIngest(req: Request, env: AppEnv): void {
 export function assertEdit(req: Request, env: AppEnv, editTokenHash: string): void {
   const token = bearerToken(req);
   if (token && env.ingestKey && safeEqual(token, env.ingestKey)) return;
+  // The unlocked library is the owner of this machine's recordings.
+  if (libraryCookieValid(readCookie(req.headers.get("cookie"), LIBRARY_COOKIE), env.blobSigningSecret)) return;
   const edit = req.headers.get("x-edit-token");
   if (!edit || !safeEqual(sha256Hex(edit), editTokenHash)) {
     throw new HttpError(401, "unauthorized", "Edit token required");

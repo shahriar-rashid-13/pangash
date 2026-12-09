@@ -10,7 +10,7 @@ import {
   type PangashEvent,
 } from "@pangash/schema";
 import { utf8Size } from "./bytes";
-import type { IngestClient } from "./ingest";
+import { isPermanentIngestError, type IngestClient } from "./ingest";
 
 export interface EventSinkOptions {
   ingest: Pick<IngestClient, "postEvents" | "initAsset" | "uploadToSignedUrl" | "completeAsset">;
@@ -36,6 +36,7 @@ async function withRetry<T>(run: () => Promise<T>): Promise<T> {
       return await run();
     } catch (error) {
       last = error;
+      if (isPermanentIngestError(error)) break;
       const elapsed = Date.now() - started;
       if (elapsed >= RETRY_BUDGET_MS) break;
       await sleep(Math.min(delay, RETRY_BUDGET_MS - elapsed));
@@ -142,8 +143,13 @@ export function createEventSink(options: EventSinkOptions): EventSink {
         await uploadBodies(options.ingest, options.recordingId, uploads);
         batchSeq += 1;
       } catch (error) {
-        if (!posted) pending.unshift(...raw);
         options.onError?.(error);
+        // A rejected (4xx) batch will never be accepted. Drop it so later events and finalize still go through.
+        if (isPermanentIngestError(error)) {
+          if (posted) batchSeq += 1;
+          continue;
+        }
+        if (!posted) pending.unshift(...raw);
         throw error;
       }
     }

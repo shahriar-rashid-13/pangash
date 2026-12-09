@@ -12,7 +12,10 @@ export interface SavedRecording {
   url: string;
   editToken: string;
   at: number;
+  status?: "recording" | "ready" | "failed";
 }
+
+const RECENT_LIMIT = 10;
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   webUrl: "http://localhost:3847",
@@ -37,14 +40,24 @@ export async function saveSettings(settings: ExtensionSettings): Promise<void> {
   await chrome.storage.local.set(settings);
 }
 
-export async function rememberRecording(entry: SavedRecording): Promise<SavedRecording[]> {
+export async function readRecent(): Promise<SavedRecording[]> {
   const current = await chrome.storage.local.get({ recent: [] as SavedRecording[] });
-  const recent = [entry, ...(current.recent as SavedRecording[])].slice(0, 5);
+  return current.recent as SavedRecording[];
+}
+
+export async function rememberRecording(entry: SavedRecording): Promise<SavedRecording[]> {
+  const current = await readRecent();
+  const recent = [entry, ...current.filter((item) => item.id !== entry.id)].slice(0, RECENT_LIMIT);
   await chrome.storage.local.set({ recent });
   return recent;
 }
 
-export async function readRecent(): Promise<SavedRecording[]> {
-  const current = await chrome.storage.local.get({ recent: [] as SavedRecording[] });
-  return current.recent as SavedRecording[];
+export async function updateRecent(id: string, patch: Partial<SavedRecording>): Promise<void> {
+  const current = await readRecent();
+  await chrome.storage.local.set({ recent: current.map((item) => (item.id === id ? { ...item, ...patch } : item)) });
+}
+
+export async function forgetRecording(id: string): Promise<void> {
+  const current = await readRecent();
+  await chrome.storage.local.set({ recent: current.filter((item) => item.id !== id) });
 }

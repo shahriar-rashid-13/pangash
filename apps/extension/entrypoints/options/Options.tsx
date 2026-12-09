@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_SETTINGS, readSettings, saveSettings, type ExtensionSettings } from "../../lib/settings";
+import "./options.css";
 
 export function Options() {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
@@ -48,14 +49,22 @@ export function Options() {
   }
 
   return (
-    <main style={{ maxWidth: 520, margin: "24px auto", fontFamily: "sans-serif" }}>
-      <h1 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <main className="options">
+      <h1>
         <img src="/pangash-logo.png" alt="" width={32} height={32} />
         Pangash
       </h1>
-      <label>WEB_URL<br /><input value={settings.webUrl} onChange={(event) => setSettings({ ...settings, webUrl: event.target.value })} style={{ width: "100%" }} /></label>
-      <label>INGEST_KEY<br /><input value={settings.ingestKey} onChange={(event) => setSettings({ ...settings, ingestKey: event.target.value })} style={{ width: "100%" }} /></label>
-      <label><input type="checkbox" checked={settings.captureBodies} onChange={(event) => setSettings({ ...settings, captureBodies: event.target.checked })} /> Capture network bodies</label>
+      <label>
+        WEB_URL
+        <input value={settings.webUrl} onChange={(event) => setSettings({ ...settings, webUrl: event.target.value })} />
+      </label>
+      <label>
+        INGEST_KEY
+        <input value={settings.ingestKey} onChange={(event) => setSettings({ ...settings, ingestKey: event.target.value })} />
+      </label>
+      <label>
+        <input type="checkbox" checked={settings.captureBodies} onChange={(event) => setSettings({ ...settings, captureBodies: event.target.checked })} /> Capture network bodies
+      </label>
       <label>
         Input values
         <select value={settings.captureInputValues} onChange={(event) => setSettings({ ...settings, captureInputValues: event.target.value === "none" ? "none" : "safe" })}>
@@ -63,12 +72,18 @@ export function Options() {
           <option value="none">none</option>
         </select>
       </label>
-      <label><input type="checkbox" checked={settings.recordAudio} onChange={(event) => setSettings({ ...settings, recordAudio: event.target.checked })} /> Record tab audio</label>
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-        <button type="button" onClick={() => void save()}>Save</button>
-        <button type="button" onClick={() => void testConnection()}>Test connection</button>
+      <label>
+        <input type="checkbox" checked={settings.recordAudio} onChange={(event) => setSettings({ ...settings, recordAudio: event.target.checked })} /> Record tab audio
+      </label>
+      <div className="row">
+        <button type="button" onClick={() => void save()}>
+          Save
+        </button>
+        <button type="button" onClick={() => void testConnection()}>
+          Test connection
+        </button>
       </div>
-      <p>{note}</p>
+      {note ? <p className="note">{note}</p> : null}
     </main>
   );
 }

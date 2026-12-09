@@ -1,5 +1,5 @@
 export { createClockAnchor, networkEventEpochMs, networkStartEpochMs } from "./clock";
-export { createIngestClient, resolveSignedUrl } from "./ingest";
+export { createIngestClient, resolveSignedUrl, IngestHttpError, isPermanentIngestError } from "./ingest";
 export type { IngestClient } from "./ingest";
 export { createEventSink } from "./sink";
 export { createCdpNormalizer } from "./cdp/normalizer";
