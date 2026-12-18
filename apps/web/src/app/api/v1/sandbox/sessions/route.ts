@@ -1,4 +1,5 @@
-import { clientIp } from "@/lib/server/auth";
+import { assertSandboxLocal, clientIp } from "@/lib/server/auth";
+import { publicUrl } from "@/lib/server/env";
 import { json, handle } from "@/lib/server/http";
 import { preflight } from "@/lib/server/cors";
 import { HttpError } from "@/lib/server/errors";
@@ -33,6 +34,7 @@ export function GET(req: Request) {
 
 export function POST(req: Request) {
   return handle(req, async () => {
+    assertSandboxLocal(req, publicUrl() !== null);
     const ip = clientIp(req);
     const now = Date.now();
     const recent = (hits.get(ip) ?? []).filter((stamp) => now - stamp < 60_000);

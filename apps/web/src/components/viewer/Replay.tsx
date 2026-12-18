@@ -42,6 +42,7 @@ export function Replay({ initial }: { initial: Recording }) {
   const [query, setQuery] = useState("");
   const [wide, setWide] = useState(false);
   const [rawJson, setRawJson] = useState(false);
+  const [publicBase, setPublicBase] = useState<string | null>(null);
 
   const segment = recording.video?.segments[0];
   const startOffset = segment?.startOffsetMs ?? 0;
@@ -88,6 +89,21 @@ export function Replay({ initial }: { initial: Recording }) {
     return () => window.clearInterval(timer);
   }, [recording.id, recording.status]);
 
+  // `pangash run --share` sets PANGASH_PUBLIC_URL on the server; the health route reports it so
+  // links copied from localhost still point at the tunnel without a rebuild.
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/v1/health")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { publicUrl?: string | null } | null) => {
+        if (!cancelled && body?.publicUrl) setPublicBase(body.publicUrl.replace(/\/$/, ""));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     void fetch(`/api/v1/recordings/${recording.id}/comments`)
       .then((response) => response.json())
@@ -122,6 +138,21 @@ export function Replay({ initial }: { initial: Recording }) {
     setT(next);
     const video = videoRef.current;
     if (video) video.currentTime = seekSeconds(next, startOffset);
+  }
+
+  function shareBase() {
+    return publicBase || window.location.origin;
+  }
+
+  function mcpPrompt() {
+    const base = shareBase();
+    return [
+      `Use the Pangash MCP to investigate this bug recording.`,
+      `Replay: ${base}/r/${recording.id}`,
+      `MCP endpoint: ${base}/api/mcp (header: Authorization: Bearer <MCP_TOKEN>)`,
+      `Recording id: ${recording.id}`,
+      `Call get_recording, get_console_logs, get_network_requests and get_user_events with recording "${recording.id}", then explain what failed and propose a fix.`,
+    ].join("\n");
   }
 
   async function copy(text: string) {
@@ -177,10 +208,10 @@ export function Replay({ initial }: { initial: Recording }) {
           <span className="font-mono text-xs text-zinc-500">{formatClock(recording.durationMs)}</span>
         </header>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(`${location.origin}/r/${recording.id}`)}>
+          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(`${shareBase()}/r/${recording.id}`)}>
             Copy link
           </button>
-          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(`Use the Pangash MCP: investigate ${location.origin}/r/${recording.id}`)}>
+          <button type="button" className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium shadow-sm hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900" onClick={() => void copy(mcpPrompt())}>
             Copy MCP prompt
           </button>
           <IntegrationsMenu />

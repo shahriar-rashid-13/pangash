@@ -68,8 +68,48 @@ export function mcpAuthorized(req: Request, env: AppEnv): boolean {
 
 export function assertMcp(req: Request, env: AppEnv): void {
   if (!mcpAuthorized(req, env)) {
-    throw new HttpError(401, "unauthorized", "MCP token required");
+    throw new HttpError(
+      401,
+      "unauthorized",
+      "MCP token required. Send the header `Authorization: Bearer <MCP_TOKEN>` (MCP_TOKEN is in the .env of the machine running Pangash).",
+    );
   }
+}
+
+/**
+ * While a public tunnel is active (PANGASH_PUBLIC_URL set), the sandbox desk is only for the
+ * person at this machine. Visitors who arrive through the tunnel can watch replays and use MCP,
+ * but cannot start or stop sandbox containers.
+ */
+export function assertSandboxLocal(req: Request, tunnelActive: boolean): void {
+  if (tunnelActive && isTunneledRequest(req)) {
+    throw new HttpError(
+      403,
+      "local_only",
+      "The sandbox can only be started from the machine running Pangash, not through the public tunnel.",
+    );
+  }
+}
+
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|host\.docker\.internal)(:\d+)?$/i;
+const LOOPBACK_IP = /^(::1|127(\.\d+){3}|::ffff:127(\.\d+){3})$/i;
+
+/**
+ * True when the request came through a tunnel or reverse proxy rather than straight from this
+ * machine. Next.js itself fills x-forwarded-host/-for from the socket (host and loopback IP) when
+ * they are missing, so only non-local values count. Cloudflare's edge always adds cf-* headers, and
+ * tunnels keep their public Host.
+ */
+export function isTunneledRequest(req: Request): boolean {
+  for (const name of ["cf-connecting-ip", "cf-ray", "cf-visitor"]) {
+    if (req.headers.get(name)) return true;
+  }
+  for (const name of ["host", "x-forwarded-host"]) {
+    const host = req.headers.get(name)?.split(",")[0]?.trim();
+    if (host && !LOCAL_HOST.test(host)) return true;
+  }
+  const client = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return Boolean(client && !LOOPBACK_IP.test(client));
 }
 
 export function libraryUnlocked(req: Request, env: AppEnv): boolean {

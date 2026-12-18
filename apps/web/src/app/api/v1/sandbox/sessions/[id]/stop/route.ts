@@ -1,3 +1,5 @@
+import { assertSandboxLocal } from "@/lib/server/auth";
+import { publicUrl } from "@/lib/server/env";
 import { json, handle } from "@/lib/server/http";
 import { preflight } from "@/lib/server/cors";
 import { HttpError } from "@/lib/server/errors";
@@ -15,6 +17,7 @@ export function OPTIONS(req: Request) {
 
 export function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   return handle(req, async () => {
+    assertSandboxLocal(req, publicUrl() !== null);
     const { id } = await context.params;
     const secret = process.env.WORKER_SECRET ?? "";
     if (!secret) throw new HttpError(500, "config", "WORKER_SECRET is missing");

@@ -37,8 +37,30 @@ function loadRootEnv() {
 
 loadRootEnv();
 
+/** Dev-server origins allowed through a tunnel (`pangash run --share`). `*` matches one hostname label. */
+function allowedDevOrigins(): string[] {
+  const origins = [
+    "127.0.0.1",
+    "localhost",
+    "*.trycloudflare.com",
+    "*.ngrok-free.app",
+    "*.ngrok-free.dev",
+    "*.ngrok.app",
+    "*.ngrok.io",
+  ];
+  const raw = process.env.PANGASH_PUBLIC_URL?.trim();
+  if (raw) {
+    try {
+      origins.push(new URL(raw).hostname);
+    } catch {
+      /* ignore an invalid URL; the health route reports it as null too */
+    }
+  }
+  return origins;
+}
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["127.0.0.1", "localhost"],
+  allowedDevOrigins: allowedDevOrigins(),
   transpilePackages: ["@pangash/schema", "@pangash/db", "@pangash/storage", "@pangash/mcp"],
   turbopack: {
     rules: {

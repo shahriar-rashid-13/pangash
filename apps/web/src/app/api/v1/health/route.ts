@@ -1,4 +1,4 @@
-import { fixtureMode } from "@/lib/server/env";
+import { fixtureMode, publicUrl } from "@/lib/server/env";
 import { json } from "@/lib/server/http";
 import { preflight } from "@/lib/server/cors";
 
@@ -10,5 +10,5 @@ export function OPTIONS(req: Request) {
 }
 
 export function GET(req: Request) {
-  return json(req, 200, { ok: true, fixtureMode: fixtureMode() });
+  return json(req, 200, { ok: true, fixtureMode: fixtureMode(), publicUrl: publicUrl() });
 }

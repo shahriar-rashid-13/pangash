@@ -7,7 +7,11 @@
     "apps/*",
     "packages/*"
   ],
+  "bin": {
+    "pangash": "./scripts/pangash-cli.mjs"
+  },
   "scripts": {
+    "pangash": "node scripts/pangash-cli.mjs",
     "dev": "npm run dev -w @pangash/web",
     "dev:fixture": "npm run dev:fixture -w @pangash/web",
     "dev:demo": "npm run dev -w @pangash/demo-shop",
@@ -16,7 +20,9 @@
     "gen:secrets": "node scripts/gen-secrets.mjs",
     "build": "npm run build -w @pangash/web",
     "start": "npm run start -w @pangash/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck:prepare": "npm run mcp:build && npm run prepare:types -w @pangash/extension",
+    "typecheck:workspaces": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck:prepare && npm run typecheck:workspaces",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "setup": "node scripts/setup.mjs",

@@ -18,22 +18,66 @@ There are two ways to capture. The **Docker sandbox** runs a page in headless Ch
 - **Built-in demo shop** on port 4010. Its checkout has deliberate bugs: `POST /api/orders` returns 500 `coupon_service_unavailable`, then a `TypeError` is thrown, and a promo image returns 404.
 - **Local-first and free.** Postgres 16 runs in Docker, blobs are files in `data/blobs` behind a pluggable `BlobStore` (an S3 adapter is included), and no paid service is required.
 
-## Quickstart (Windows, PowerShell)
+## Quickstart: one command (Windows, macOS, Linux)
 
 Prerequisites: Node.js 22+, Docker Desktop running, and Chrome.
 
 ```powershell
-# 1. Install, create .env with generated secrets, check the machine
+git clone <COMPANY_REPO_URL> pangash
+cd pangash
+npm install
+npm link            # once; puts the `pangash` command on your PATH
+pangash run
+```
+
+No `npm link`? Use `npx pangash run` or `npm run pangash -- run` from the repo folder.
+
+`pangash run` does the first-time setup for you, then keeps the app running:
+
+1. Checks that Docker is installed and running (and tells you to start Docker Desktop if it is not).
+2. Creates `.env` with generated secrets if it is missing (`INGEST_KEY`, `MCP_TOKEN`, `WORKER_SECRET`, `BLOB_SIGNING_SECRET`).
+3. Starts Postgres (`:55432`) and the sandbox worker (`:8787`) with `docker compose up -d`, and waits for Postgres.
+4. Applies migrations, and seeds the golden demo recording only when the database is empty.
+5. Builds the MCP server and the Chrome extension if they are not built yet, and prints the unpacked extension folder to load in Chrome.
+6. Starts the web app on <http://localhost:3847>. Add `--demo` for the demo shop on `:4010`.
+
+Ctrl+C stops the web app, demo shop and tunnel. Docker keeps running; `pangash stop` runs `docker compose down` (your recordings stay in the Postgres volume; `--wipe` deletes them and asks first).
+
+Other commands: `pangash doctor`, `pangash status`, `pangash help`.
+
+### Share a bug with a developer (QA to developer)
+
+```powershell
+pangash run --share        # alias: pangash share
+```
+
+This also opens a free public HTTPS tunnel to your local app: Cloudflare Quick Tunnel (`cloudflared`, no account) or `ngrok`, picked automatically (`--tunnel=cloudflared|ngrok|auto`). Install one if you have none: `winget install Cloudflare.cloudflared` or `brew install cloudflared`. Manual port-forwarding also works: set `PANGASH_PUBLIC_URL=https://your-host` first.
+
+1. QA records the bug with the Chrome extension (or the Docker sandbox) on `http://localhost:3847`.
+2. In the replay, **Copy link** gives `https://<tunnel>/r/<id>` and **Copy MCP prompt** gives the replay URL, the MCP endpoint and the recording id.
+3. The developer opens the link, and adds QA's tunnel to their Cursor MCP config. `pangash run --share` prints this snippet with the real token:
+
+```json
+{
+  "mcpServers": {
+    "pangash-qa": {
+      "url": "https://<tunnel>/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_TOKEN>" }
+    }
+  }
+}
+```
+
+Cursor then calls `get_recording`, `get_console_logs`, `get_network_requests` and `get_user_events` straight from QA's machine. The tunnel lasts while `pangash run --share` and QA's PC stay up. The MCP token can read every recording on that machine, so send it privately, and change `TEAM_PASSPHRASE` in `.env` before sharing. While a tunnel is active, the sandbox desk only works from the QA machine itself.
+
+### Manual steps (what `pangash run` automates)
+
+```powershell
 npm run setup
 npm run doctor
-
-# 2. Start Postgres + the sandbox worker, apply migrations, start everything
 docker compose up -d
 npm run db:migrate
 npm run dev:all        # web :3847 + demo shop :4010
-
-# 3. Open http://localhost:3847/sandbox, target http://host.docker.internal:4010,
-#    click "Start sandbox", press "Place order", then "Stop" to land on the replay.
 ```
 
 To try the viewer without Docker, run `npm run dev:fixture` and open <http://localhost:3847/r/goldenSandbox0000000001>.
@@ -53,7 +97,7 @@ packages/db          Postgres schema, migrations, repository
 packages/storage     BlobStore: filesystem (data/blobs) and S3 adapters
 packages/mcp         Read-only MCP server (stdio + HTTP handler)
 e2e                  Playwright fixture-viewer test
-scripts              setup, doctor, db-migrate, db-seed, dev-all, status, cleanup
+scripts              pangash-cli (the `pangash` command), setup, doctor, db-migrate, db-seed, dev-all, status, cleanup
 docs                 Schema, setup, architecture, isolation, submission
 ```
 

@@ -51,7 +51,16 @@ export function Library() {
     row.status === "recording" && Date.now() - row.startedAtEpochMs > STUCK_AFTER_MS;
 
   async function copyLink(row: Recording) {
-    await navigator.clipboard.writeText(`${location.origin}/r/${row.id}`);
+    // Prefer the tunnel URL from `pangash run --share` so the copied link works for teammates.
+    let base = window.location.origin;
+    try {
+      const response = await fetch("/api/v1/health");
+      const body = (await response.json()) as { publicUrl?: string | null };
+      if (body.publicUrl) base = body.publicUrl.replace(/\/$/, "");
+    } catch {
+      /* keep the current origin */
+    }
+    await navigator.clipboard.writeText(`${base}/r/${row.id}`);
     setNote("Link copied");
   }
 

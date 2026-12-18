@@ -36,12 +36,14 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      # @pangash/web imports the built @pangash/mcp, and @pangash/extension needs `wxt prepare`.
+      - name: Generate types (mcp build + wxt prepare)
+        run: npm run typecheck:prepare
+      - run: npm run typecheck:workspaces
       - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npm run build -w @pangash/extension
-      - run: npm run mcp:build
       - name: Build worker image
         run: docker build -t pangash-worker:ci apps/worker
 
@@ -54,5 +56,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
+      - name: Generate types (mcp build + wxt prepare)
+        run: npm run typecheck:prepare
+      - run: npm run typecheck:workspaces
       - run: npm test
