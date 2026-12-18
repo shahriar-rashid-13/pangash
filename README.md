@@ -11,78 +11,48 @@ There are two ways to capture. The **Docker sandbox** runs a page in headless Ch
 - **Docker sandbox capture.** At `/sandbox` you open a URL in headless Chromium running in a hardened container (all capabilities dropped, read-only root filesystem, no host mounts, 2 GB / 2 CPU limits). Its network traffic goes through an egress proxy that only allows public addresses plus an allowlist (the demo shop `host.docker.internal:4010` by default). The worker records video (screencast frames encoded with ffmpeg), console, network, actions and resource samples over CDP.
 - **MV3 Chrome extension capture.** It records the current tab, takes a screenshot, or captures the full page. `chrome.debugger` (CDP) collects console, network and errors, and an offscreen `MediaRecorder` records tab video as WebM. Stop opens the replay. `Alt+Shift+R` toggles recording.
 - **Synced replay viewer** at `/r/<id>`: the video plus **Info**, **Console**, **Network**, **Actions** and **Comments** tabs. Click any event to seek the video, and use Follow, Widen/Split view, Copy as cURL, and plain-language steps you can copy as Markdown.
-- **Shareable replay links.** **Copy link** gives a `/r/<id>` URL. No account is needed to view it. The **library** at `/library` lists, renames and deletes recordings behind a team passphrase.
+- **Shareable replay links.** **Copy link** gives a `/r/<id>` URL. No account is needed to view it. The **library** at `/library` lists, renames and deletes recordings with no login.
 - **Timestamped comments.** Anyone viewing a replay can comment at the current playback time, and clicking a comment jumps to that moment.
 - **Cursor MCP server** (`@pangash/mcp`, read-only) over stdio or `/api/mcp` (Streamable HTTP). Tools:
   `get_recording`, `get_console_logs`, `get_network_requests`, `get_network_request_body`, `get_user_events`, `get_events`, `get_metadata`, `get_screenshots`, `list_recordings` (needs the MCP token), and `get_frames` (registered but not implemented yet).
 - **Built-in demo shop** on port 4010. Its checkout has deliberate bugs: `POST /api/orders` returns 500 `coupon_service_unavailable`, then a `TypeError` is thrown, and a promo image returns 404.
 - **Local-first and free.** Postgres 16 runs in Docker, blobs are files in `data/blobs` behind a pluggable `BlobStore` (an S3 adapter is included), and no paid service is required.
 
-## Quickstart: one command (Windows, macOS, Linux)
+## Setup (short)
 
-Prerequisites: Node.js 22+, Docker Desktop running, and Chrome.
+### What you need installed first
+
+| Dependency | Why | Install |
+| --- | --- | --- |
+| **Node.js 22+** | Runs the web app, CLI, and extension build | [nodejs.org](https://nodejs.org/) or `winget install OpenJS.NodeJS.LTS` |
+| **Docker Desktop** (running) | Postgres + sandbox worker containers | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/) — start it and wait until Engine is running |
+| **Google Chrome** | Load the unpacked extension (optional for sandbox-only demos) | [google.com/chrome](https://www.google.com/chrome/) |
+| **ngrok 3.5+** + free authtoken | Only needed for `--share` (public HTTPS link) | Download from [ngrok.com/download](https://ngrok.com/download) (prefer over winget), then one-time: `ngrok config add-authtoken <token>` from [dashboard](https://dashboard.ngrok.com/get-started/your-authtoken) |
+
+### Run it
 
 ```powershell
 git clone <COMPANY_REPO_URL> pangash
 cd pangash
 npm install
-npm link            # once; puts the `pangash` command on your PATH
-pangash run
+npm run pangash-run -- --share --demo
 ```
 
-No `npm link`? Use `npx pangash run` or `npm run pangash -- run` from the repo folder.
+That one command creates `.env` if needed, starts Docker (Postgres + worker), migrates/seeds, builds MCP + extension when missing, starts the web app on **http://localhost:3847**, the demo shop on **http://localhost:4010**, and an **ngrok** public URL.
 
-`pangash run` does the first-time setup for you, then keeps the app running:
+- Local only (no tunnel): `npm run pangash-run -- --demo`
+- Stop containers later: `npm run pangash -- stop` (recordings stay; Ctrl+C stops Node/ngrok first)
 
-1. Checks that Docker is installed and running (and tells you to start Docker Desktop if it is not).
-2. Creates `.env` with generated secrets if it is missing (`INGEST_KEY`, `MCP_TOKEN`, `WORKER_SECRET`, `BLOB_SIGNING_SECRET`).
-3. Starts Postgres (`:55432`) and the sandbox worker (`:8787`) with `docker compose up -d`, and waits for Postgres.
-4. Applies migrations, and seeds the golden demo recording only when the database is empty.
-5. Builds the MCP server and the Chrome extension if they are not built yet, and prints the unpacked extension folder to load in Chrome.
-6. Starts the web app on <http://localhost:3847>. Add `--demo` for the demo shop on `:4010`.
+### Share a bug with a developer
 
-Ctrl+C stops the web app, demo shop and tunnel. Docker keeps running; `pangash stop` runs `docker compose down` (your recordings stay in the Postgres volume; `--wipe` deletes them and asks first).
+1. Leave `npm run pangash-run -- --share --demo` running. Copy the **Public Replay URL** from the terminal banner.
+2. Record via **http://localhost:3847/sandbox** (target `http://host.docker.internal:4010`) or the Chrome extension.
+3. On the replay page, use **Copy link** / **Copy MCP prompt** — they use the ngrok URL.
+4. Developer opens the link and adds the printed Cursor MCP snippet (`https://<ngrok>/api/mcp` + `MCP_TOKEN`).
 
-Other commands: `pangash doctor`, `pangash status`, `pangash help`.
+Free ngrok may show a one-time **Visit Site** page — click it once (not a Pangash login). Library has **no login**. MCP token is private. Sandbox start/stop stays on the QA machine while the tunnel is up.
 
-### Share a bug with a developer (QA to developer)
-
-```powershell
-pangash run --share        # alias: pangash share
-```
-
-This also opens a free public HTTPS tunnel to your local app: Cloudflare Quick Tunnel (`cloudflared`, no account) or `ngrok`, picked automatically (`--tunnel=cloudflared|ngrok|auto`). Install one if you have none: `winget install Cloudflare.cloudflared` or `brew install cloudflared`. Manual port-forwarding also works: set `PANGASH_PUBLIC_URL=https://your-host` first.
-
-1. QA records the bug with the Chrome extension (or the Docker sandbox) on `http://localhost:3847`.
-2. In the replay, **Copy link** gives `https://<tunnel>/r/<id>` and **Copy MCP prompt** gives the replay URL, the MCP endpoint and the recording id.
-3. The developer opens the link, and adds QA's tunnel to their Cursor MCP config. `pangash run --share` prints this snippet with the real token:
-
-```json
-{
-  "mcpServers": {
-    "pangash-qa": {
-      "url": "https://<tunnel>/api/mcp",
-      "headers": { "Authorization": "Bearer <MCP_TOKEN>" }
-    }
-  }
-}
-```
-
-Cursor then calls `get_recording`, `get_console_logs`, `get_network_requests` and `get_user_events` straight from QA's machine. The tunnel lasts while `pangash run --share` and QA's PC stay up. The MCP token can read every recording on that machine, so send it privately, and change `TEAM_PASSPHRASE` in `.env` before sharing. While a tunnel is active, the sandbox desk only works from the QA machine itself.
-
-### Manual steps (what `pangash run` automates)
-
-```powershell
-npm run setup
-npm run doctor
-docker compose up -d
-npm run db:migrate
-npm run dev:all        # web :3847 + demo shop :4010
-```
-
-To try the viewer without Docker, run `npm run dev:fixture` and open <http://localhost:3847/r/goldenSandbox0000000001>.
-
-Full guide: [docs/SETUP.md](docs/SETUP.md)
+More detail: [docs/SETUP.md](docs/SETUP.md). Without Docker, viewer only: `npm run dev:fixture` → <http://localhost:3847/r/goldenSandbox0000000001>.
 
 ## Repository structure
 

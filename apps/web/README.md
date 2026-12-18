@@ -8,7 +8,7 @@ The Next.js 16 web app for Pangash. It serves the UI and the backend API.
 | --- | --- |
 | `/` | Home page |
 | `/sandbox` | Sandbox desk: drive the Docker Chromium worker and record a session |
-| `/library` | Recording library (unlock with the team passphrase `TEAM_PASSPHRASE`) |
+| `/library` | Recording library (open — no login) |
 | `/r/<id>` | Synced replay viewer: video + Info / Console / Network / Actions / Comments |
 
 ## API

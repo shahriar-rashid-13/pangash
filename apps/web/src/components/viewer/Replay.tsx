@@ -65,7 +65,9 @@ export function Replay({ initial }: { initial: Recording }) {
       for (let page = 0; page < 20; page += 1) {
         const params = new URLSearchParams({ limit: "2000" });
         if (after !== undefined) params.set("after", String(after));
-        const response = await fetch(`/api/v1/recordings/${recording.id}/events?${params}`);
+        const response = await fetch(`/api/v1/recordings/${recording.id}/events?${params}`, {
+          headers: { "ngrok-skip-browser-warning": "1" },
+        });
         if (!response.ok) break;
         const body = (await response.json()) as { events: PangashEvent[]; nextAfterSeq: number | null };
         all.push(...body.events);
@@ -93,7 +95,7 @@ export function Replay({ initial }: { initial: Recording }) {
   // links copied from localhost still point at the tunnel without a rebuild.
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/v1/health")
+    void fetch("/api/v1/health", { headers: { "ngrok-skip-browser-warning": "1" } })
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { publicUrl?: string | null } | null) => {
         if (!cancelled && body?.publicUrl) setPublicBase(body.publicUrl.replace(/\/$/, ""));

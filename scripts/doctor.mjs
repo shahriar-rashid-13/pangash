@@ -120,6 +120,16 @@ const ffmpeg = run("ffmpeg", ["-version"]);
 if (ffmpeg.status === 0) add("PASS", "ffmpeg is on PATH");
 else add("WARN", "ffmpeg is not on PATH", "winget install --id Gyan.FFmpeg -e  (the golden mp4 is already committed)");
 
+const ngrok = run("ngrok", ["version"]);
+if (ngrok.status === 0) add("PASS", `ngrok ${(ngrok.stdout || "").trim().split(/\r?\n/)[0] || "is on PATH"}`);
+else {
+  add(
+    "WARN",
+    "ngrok is not on PATH",
+    "Needed for pangash-run --share. winget install Ngrok.Ngrok  then  ngrok config add-authtoken <token from https://dashboard.ngrok.com/get-started/your-authtoken>",
+  );
+}
+
 if (!existsSync(".env")) add("WARN", ".env is missing", "npm run setup");
 else add("PASS", ".env exists");
 

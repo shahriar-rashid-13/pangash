@@ -37,7 +37,7 @@ Pangash local stack
   web        http://localhost:${WEB_PORT}
   demo shop  http://localhost:${DEMO_PORT}
   sandbox    http://localhost:${WEB_PORT}/sandbox  (target http://host.docker.internal:${DEMO_PORT})
-  library    http://localhost:${WEB_PORT}/library  (passphrase from TEAM_PASSPHRASE)
+  library    http://localhost:${WEB_PORT}/library  (open — no login)
 Ctrl-C stops npm children only — not docker compose down.
 Tip: \`pangash run\` does first-run setup and \`pangash run --share\` adds a public tunnel.
 `);

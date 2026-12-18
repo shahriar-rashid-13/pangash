@@ -83,7 +83,7 @@ Because the viewer and the MCP server only read this contract, neither needs to 
 
 ## Web app and replay viewer (`apps/web`)
 
-- Next.js 16 on port 3847: home, `/sandbox`, `/library` (team passphrase `TEAM_PASSPHRASE`), replay `/r/<id>`, and REST API v1 under `/api/v1/*` (recordings, events, assets, finalize, comments, sandbox sessions, blob, health).
+- Next.js 16 on port 3847: home, `/sandbox`, `/library` (open list, no accounts), replay `/r/<id>`, and REST API v1 under `/api/v1/*` (recordings, events, assets, finalize, comments, sandbox sessions, blob, health).
 - The replay shows the video next to the **Info**, **Console**, **Network** (filters, waterfall, timing breakdown, headers, Copy as cURL), **Actions** (plain-language steps) and **Comments** tabs. Clicking an event seeks the video. Other controls: **Copy link**, **Copy MCP prompt**, Follow and Widen/Split view.
 - Comments store `t`, the position on the shared clock, so they appear at the right moment.
 - `PANGASH_FIXTURE_MODE=1` (`npm run dev:fixture`) serves the golden fixture recording without Docker.

@@ -7,10 +7,15 @@ import { formatClock } from "@/lib/viewer/clock";
 
 const STUCK_AFTER_MS = 60_000;
 
+/** Same-origin fetches; skip ngrok's free-browser warning HTML when the tunnel injects it on XHR. */
+function apiHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  headers.set("ngrok-skip-browser-warning", "1");
+  return headers;
+}
+
 export function Library() {
   const [rows, setRows] = useState<Recording[] | null>(null);
-  const [locked, setLocked] = useState(false);
-  const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -18,14 +23,14 @@ export function Library() {
   const [busy, setBusy] = useState<string | null>(null);
 
   async function load() {
-    const response = await fetch("/api/v1/recordings?limit=100");
-    if (response.status === 401) {
-      setLocked(true);
+    const response = await fetch("/api/v1/recordings?limit=100", { headers: apiHeaders() });
+    if (!response.ok) {
+      setError("Could not load recordings");
       setRows([]);
       return;
     }
     const body = (await response.json()) as { recordings: Recording[] };
-    setLocked(false);
+    setError("");
     setRows(body.recordings);
   }
 
@@ -33,28 +38,14 @@ export function Library() {
     void load();
   }, []);
 
-  async function unlock() {
-    const response = await fetch("/api/v1/unlock", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ passphrase }),
-    });
-    if (!response.ok) {
-      setError("Wrong passphrase");
-      return;
-    }
-    setError("");
-    await load();
-  }
-
   const isStuck = (row: Recording) =>
     row.status === "recording" && Date.now() - row.startedAtEpochMs > STUCK_AFTER_MS;
 
   async function copyLink(row: Recording) {
-    // Prefer the tunnel URL from `pangash run --share` so the copied link works for teammates.
+    // Prefer the tunnel URL from `pangash-run --share` so the copied link works for teammates.
     let base = window.location.origin;
     try {
-      const response = await fetch("/api/v1/health");
+      const response = await fetch("/api/v1/health", { headers: apiHeaders() });
       const body = (await response.json()) as { publicUrl?: string | null };
       if (body.publicUrl) base = body.publicUrl.replace(/\/$/, "");
     } catch {
@@ -70,7 +61,7 @@ export function Library() {
     setBusy(row.id);
     const response = await fetch(`/api/v1/recordings/${row.id}`, {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
+      headers: apiHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({ title: title.slice(0, 200) }),
     });
     setBusy(null);
@@ -85,7 +76,10 @@ export function Library() {
   async function remove(row: Recording) {
     if (!window.confirm(`Delete "${row.title || row.page.url}"? This cannot be undone.`)) return;
     setBusy(row.id);
-    const response = await fetch(`/api/v1/recordings/${row.id}`, { method: "DELETE" });
+    const response = await fetch(`/api/v1/recordings/${row.id}`, {
+      method: "DELETE",
+      headers: apiHeaders(),
+    });
     setBusy(null);
     if (!response.ok) {
       setNote("Delete failed");
@@ -99,7 +93,7 @@ export function Library() {
     setBusy(row.id);
     const response = await fetch(`/api/v1/recordings/${row.id}/finalize`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: apiHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({
         endedAtEpochMs: Date.now(),
         durationMs: Math.max(0, Date.now() - row.startedAtEpochMs),
@@ -119,28 +113,23 @@ export function Library() {
     for (const row of stuck) await finish(row);
   }
 
-  if (locked) {
+  if (rows === null) {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-col gap-3 px-6 py-16">
-        <h1 className="text-2xl font-semibold tracking-tight">Unlock library</h1>
-        <p className="text-sm text-zinc-500">The team passphrase stays on this machine.</p>
-        <input value={passphrase} onChange={(event) => setPassphrase(event.target.value)} type="password" className="rounded-xl border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" />
-        <button type="button" className="rounded-full bg-teal-700 px-3 py-2 text-white" onClick={() => void unlock()}>
-          Unlock
-        </button>
-        {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
+        <p className="text-sm text-zinc-500">Loading recordings…</p>
       </main>
     );
   }
 
-  const stuckCount = (rows ?? []).filter(isStuck).length;
+  const stuckCount = rows.filter(isStuck).length;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 py-10">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Library</h1>
-          <p className="text-sm text-zinc-500">Recordings on this machine.</p>
+          <p className="text-sm text-zinc-500">All recordings on this machine. No login.</p>
         </div>
         {stuckCount > 0 ? (
           <button type="button" className={ghost} onClick={() => void finishAllStuck()}>
@@ -149,7 +138,8 @@ export function Library() {
         ) : null}
       </div>
       {note ? <p className="text-xs text-teal-700 dark:text-teal-300">{note}</p> : null}
-      {(rows ?? []).map((row) => (
+      {error ? <p className="text-sm text-rose-600">{error}</p> : null}
+      {rows.map((row) => (
         <article key={row.id} className="rounded-2xl border border-zinc-200 bg-white px-4 py-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex items-center justify-between gap-3">
             {renaming === row.id ? (
@@ -211,7 +201,7 @@ export function Library() {
           </div>
         </article>
       ))}
-      {rows?.length === 0 ? <p className="text-sm text-zinc-500">No recordings yet.</p> : null}
+      {rows.length === 0 ? <p className="text-sm text-zinc-500">No recordings yet.</p> : null}
     </main>
   );
 }

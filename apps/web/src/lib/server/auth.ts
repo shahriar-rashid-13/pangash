@@ -26,8 +26,9 @@ export function assertIngest(req: Request, env: AppEnv): void {
 export function assertEdit(req: Request, env: AppEnv, editTokenHash: string): void {
   const token = bearerToken(req);
   if (token && env.ingestKey && safeEqual(token, env.ingestKey)) return;
-  // The unlocked library is the owner of this machine's recordings.
-  if (libraryCookieValid(readCookie(req.headers.get("cookie"), LIBRARY_COOKIE), env.blobSigningSecret)) return;
+  // Local-first / internal share: library list + rename/delete need no passphrase.
+  // Replay links already expose recording ids; keep INGEST_KEY and MCP_TOKEN for writers/agents.
+  if (libraryUnlocked(req, env)) return;
   const edit = req.headers.get("x-edit-token");
   if (!edit || !safeEqual(sha256Hex(edit), editTokenHash)) {
     throw new HttpError(401, "unauthorized", "Edit token required");
@@ -112,11 +113,13 @@ export function isTunneledRequest(req: Request): boolean {
   return Boolean(client && !LOOPBACK_IP.test(client));
 }
 
-export function libraryUnlocked(req: Request, env: AppEnv): boolean {
-  const token = bearerToken(req);
-  if (token && env.ingestKey && safeEqual(token, env.ingestKey)) return true;
-  if (mcpAuthorized(req, env)) return true;
-  return libraryCookieValid(readCookie(req.headers.get("cookie"), LIBRARY_COOKIE), env.blobSigningSecret);
+/**
+ * Library is open (no passphrase / accounts). Pangash is an internal bug-sharing tool:
+ * anyone with the local or tunnel URL can list and manage recordings on this machine.
+ * Writers still need INGEST_KEY; MCP still needs MCP_TOKEN.
+ */
+export function libraryUnlocked(_req: Request, _env: AppEnv): boolean {
+  return true;
 }
 
 export function clientIp(req: Request): string {

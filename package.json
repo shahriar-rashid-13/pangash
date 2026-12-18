@@ -8,10 +8,12 @@
     "packages/*"
   ],
   "bin": {
-    "pangash": "./scripts/pangash-cli.mjs"
+    "pangash": "./scripts/pangash-cli.mjs",
+    "pangash-run": "./scripts/pangash-run.mjs"
   },
   "scripts": {
     "pangash": "node scripts/pangash-cli.mjs",
+    "pangash-run": "node scripts/pangash-run.mjs",
     "dev": "npm run dev -w @pangash/web",
     "dev:fixture": "npm run dev:fixture -w @pangash/web",
     "dev:demo": "npm run dev -w @pangash/demo-shop",

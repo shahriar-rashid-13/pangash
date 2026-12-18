@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Pangash CLI: one command to run the whole local stack, optionally behind a public tunnel.
-//   pangash run [--share] [--demo] [--tunnel=auto|cloudflared|ngrok]
-//   pangash share        (alias of `run --share`)
-//   pangash stop [--wipe --yes]
-//   pangash doctor | status | help
+// Pangash CLI: one command to run the whole local stack, optionally behind an ngrok tunnel.
+//   pangash-run                 (preferred; same as pangash run)
+//   pangash-run --share         opens an ngrok HTTPS URL for Copy link / Copy MCP prompt
+//   pangash stop | doctor | status | help
 import { createInterface } from "node:readline/promises";
 import { loadEnv } from "./load-env.mjs";
 import {
@@ -26,6 +25,7 @@ import {
 } from "./lib/stack.mjs";
 import {
   INSTALL_HINTS,
+  missingNgrokMessage,
   normalizePublicUrl,
   pickTunnel,
   startCloudflared,
@@ -34,28 +34,36 @@ import {
 
 const USAGE = `Pangash: local-first bug recorder (free, no cloud)
 
-Usage:
-  pangash [run] [options]      Start Postgres + sandbox worker (Docker) and the web app
-  pangash share [options]      Same as: pangash run --share
-  pangash stop [--wipe --yes]  docker compose down (keeps recordings unless --wipe)
-  pangash doctor               Check Node, Docker, ports, containers
-  pangash status               Show track handoff status
+Easy commands (after: npm install && npm link):
+  pangash-run                  Start Postgres + sandbox worker + web app
+  pangash-run --share          Same, plus an ngrok public HTTPS URL for teammates
+  pangash-run --share --demo   Also start the demo shop on :${DEMO_PORT}
+  pangash stop                 Stop Docker containers (keeps recordings)
+  pangash doctor               Check Node, Docker, ports, ngrok
   pangash help                 Show this help
 
-Options for run / share:
-  --share                  Open a public HTTPS tunnel to the web app
-  --tunnel=<tool>          auto (default) | cloudflared | ngrok
+Same as pangash-run (legacy):
+  pangash run […]              pangash share  (= run --share)
+
+Options for pangash-run / run / share:
+  --share                  Open a public HTTPS tunnel (ngrok by default)
+  --tunnel=<tool>          ngrok (default) | auto | cloudflared
   --demo                   Also start the demo shop on http://localhost:${DEMO_PORT}
   -h, --help               Show this help
 
 Options for stop:
   --wipe                   Also delete the Postgres volume (ALL recordings). Needs --yes or a typed confirmation.
 
+One-time ngrok setup (for --share):
+  winget install Ngrok.Ngrok
+  # free account → https://dashboard.ngrok.com/get-started/your-authtoken
+  ngrok config add-authtoken <YOUR_TOKEN>
+
 Examples:
-  npm install && npm link          (once)
-  pangash run
-  pangash run --share --demo
-  npm run pangash -- run           (no npm link needed)
+  npm install && npm link
+  pangash-run
+  pangash-run --share --demo
+  npm run pangash-run -- --share     (no npm link needed)
 `;
 
 const BOOLEAN_FLAGS = new Set(["share", "demo", "wipe", "yes", "help"]);
@@ -220,17 +228,14 @@ function printBanner({ publicUrl, demo, shareRequested, tunnelName }) {
     lines.push("", "  Developer Cursor MCP (add to the developer's .cursor/mcp.json):");
     for (const line of mcpSnippet(publicUrl, process.env.MCP_TOKEN).split("\n")) lines.push(`    ${line}`);
     lines.push("    The token gives read access to every recording on this machine. Share it privately.");
-    if (!process.env.TEAM_PASSPHRASE || process.env.TEAM_PASSPHRASE === "pangash") {
-      lines.push("    WARNING: TEAM_PASSPHRASE is still the default. Change it in .env before sharing the URL.");
-    }
+    lines.push("    Free ngrok may show a one-time \"Visit Site\" warning in the browser — click it once.");
+    lines.push("    Library has no login; anyone with the URL can list recordings while the tunnel is up.");
   } else if (shareRequested) {
     lines.push("", "  No public URL: Pangash runs locally only.");
-    lines.push("  Install a tunnel tool, then run `pangash run --share` again:");
+    lines.push("  Fix ngrok, then run `pangash-run --share` again:");
     for (const hint of INSTALL_HINTS) lines.push(`    ${hint}`);
-    lines.push("  Manual port-forwarding also works: set PANGASH_PUBLIC_URL=https://your-host and run `pangash run --share`.");
   } else {
-    lines.push("", `  Library passphrase: ${process.env.TEAM_PASSPHRASE || "pangash"}`);
-    lines.push("  Share with QA/dev teammates: pangash run --share");
+    lines.push("", "  Library is open (no passphrase). Share with a developer: pangash-run --share");
   }
   lines.push("", "  Ctrl+C stops the web app, demo shop and tunnel. Docker keeps running (pangash stop).", rule, "");
   console.log(lines.join("\n"));
@@ -239,22 +244,23 @@ function printBanner({ publicUrl, demo, shareRequested, tunnelName }) {
 async function cmdRun(flags) {
   const share = Boolean(flags.share);
   const demo = Boolean(flags.demo);
-  const preference = String(flags.tunnel ?? "auto").toLowerCase();
+  // ngrok is the default for everyone; cloudflared remains an opt-in fallback.
+  const preference = String(flags.tunnel ?? "ngrok").toLowerCase();
   if (!["auto", "cloudflared", "ngrok"].includes(preference)) {
-    fail(`Unknown --tunnel value "${flags.tunnel}". Use auto, cloudflared or ngrok.`, 2);
+    fail(`Unknown --tunnel value "${flags.tunnel}". Use ngrok, auto or cloudflared.`, 2);
   }
 
   const total = 8;
   await bootstrap(total);
 
-  step(7, total, share ? "Opening the public tunnel" : "Checking ports");
+  step(7, total, share ? "Opening the ngrok tunnel" : "Checking ports");
   if (await portOpen(WEB_PORT)) {
     fail(
       [
         `Port ${WEB_PORT} is already in use. Pangash may already be running.`,
         `Find the owner:  Get-NetTCPConnection -LocalPort ${WEB_PORT} | Select-Object OwningProcess   (Windows)`,
         `                 lsof -i :${WEB_PORT}   (macOS/Linux)`,
-        "Stop that process, then run `pangash run` again.",
+        "Stop that process, then run `pangash-run` again.",
       ].join("\n"),
     );
   }
@@ -279,20 +285,21 @@ async function cmdRun(flags) {
         publicUrl = tunnel.url;
         tunnelName = tunnel.name;
         console.log(`${tunnel.name} tunnel is up: ${publicUrl}`);
+        console.log("Copy link / Copy MCP prompt in the replay will use this public URL.");
       } catch (error) {
         await group.stopAll();
-        fail(`Tunnel failed: ${error.message}`);
+        fail(`Tunnel failed:\n${error.message}`);
       }
     } else if (manual) {
       publicUrl = manual;
       tunnelName = "PANGASH_PUBLIC_URL";
-      console.log(`No tunnel tool found. Using PANGASH_PUBLIC_URL=${manual} (manual port-forwarding).`);
+      console.log(`Using PANGASH_PUBLIC_URL=${manual} (manual port-forwarding).`);
+    } else if (preference === "cloudflared") {
+      fail("cloudflared was not found on PATH.\nInstall it, or use the default: pangash-run --share");
+    } else if (preference === "auto") {
+      fail(`No tunnel tool found.\n${INSTALL_HINTS.join("\n")}`);
     } else {
-      console.log(
-        preference === "auto"
-          ? "No tunnel tool found (cloudflared or ngrok). Starting local-only."
-          : `${preference} was not found on PATH. Starting local-only.`,
-      );
+      fail(missingNgrokMessage());
     }
   }
 
@@ -340,7 +347,7 @@ async function cmdStop(flags) {
   }
   console.log("Stopping containers (recordings are kept in the Postgres volume)...");
   mustSucceed(runSync("docker", ["compose", "down"]), "docker compose down");
-  console.log("Stopped. Run `pangash run` to start again.");
+  console.log("Stopped. Run `pangash-run` to start again.");
 }
 
 function delegate(script) {

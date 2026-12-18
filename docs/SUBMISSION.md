@@ -53,15 +53,15 @@ A bug report that says "checkout is broken" usually leaves out the details a dev
 git clone <COMPANY_REPO_URL> pangash
 cd pangash
 npm install
-npm link                 # once; or skip it and use `npx pangash run`
-pangash run --demo
+npm link                 # once; or skip it and use `npm run pangash-run`
+pangash-run --demo
 ```
 
-`pangash run` creates `.env` with generated secrets, starts Postgres and the sandbox worker, applies migrations, seeds the golden recording on an empty database, builds the MCP server and the Chrome extension, and starts the web app on <http://localhost:3847> (plus the demo shop on :4010 with `--demo`). Open <http://localhost:3847/sandbox>, enter `http://host.docker.internal:4010`, click **Start sandbox**, press **Place order**, then **Stop**.
+`pangash-run` creates `.env` with generated secrets, starts Postgres and the sandbox worker, applies migrations, seeds the golden recording on an empty database, builds the MCP server and the Chrome extension, and starts the web app on <http://localhost:3847> (plus the demo shop on :4010 with `--demo`). Open <http://localhost:3847/sandbox>, enter `http://host.docker.internal:4010`, click **Start sandbox**, press **Place order**, then **Stop**.
 
 Without Docker, run `npm run dev:fixture` and open <http://localhost:3847/r/goldenSandbox0000000001>.
 
-**QA to developer, no cloud:** `pangash run --share` (alias `pangash share`) adds a free public tunnel (Cloudflare Quick Tunnel or ngrok, or manual port-forwarding through `PANGASH_PUBLIC_URL`). QA records with the extension or the sandbox, copies the replay link (`https://<tunnel>/r/<id>`), and the developer points Cursor at `https://<tunnel>/api/mcp` with `Authorization: Bearer <MCP_TOKEN>`. Cursor then reads the console logs, network requests, user actions and metadata directly from QA's machine. Details: [SETUP.md](SETUP.md#6-share-with-a-developer-tunnel--cursor-mcp-qa-to-developer).
+**QA to developer, no cloud:** `pangash-run --share` starts an **ngrok** public HTTPS tunnel (one-time: install ngrok + free authtoken). QA records with the extension or the sandbox, copies the replay link (`https://<ngrok>/r/<id>`), and the developer points Cursor at `https://<ngrok>/api/mcp` with `Authorization: Bearer <MCP_TOKEN>`. Cursor then reads the console logs, network requests, user actions and metadata directly from QA's machine. Details: [SETUP.md](SETUP.md#6-share-with-a-developer-ngrok--cursor-mcp-qa-to-developer).
 
 Extension and Cursor MCP setup: [SETUP.md](SETUP.md). Architecture: [ARCHITECTURE.md](ARCHITECTURE.md). Demo walkthrough: [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
 
